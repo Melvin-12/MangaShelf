@@ -55,7 +55,8 @@ aidSearch.addEventListener('input', () => {
     try {
       const data = await gql(SEARCH_Q, { s: q });
       const list = data.Page.media;
-      aidResults.innerHTML = list.length ? '' : '<p class="muted">Aucun résultat.</p>';
+      aidResults.innerHTML = '';
+      if (!list.length) { await showFallbackResults(q, 'Aucun résultat sur AniList.'); return; }
       list.forEach(m => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -67,7 +68,7 @@ aidSearch.addEventListener('input', () => {
         aidResults.appendChild(b);
       });
     } catch (e) {
-      aidResults.innerHTML = '<p class="muted">Recherche indisponible (réseau ou limite AniList).</p>';
+      await showFallbackResults(q, 'AniList indisponible.');
     }
   }, 400);
 });
@@ -97,6 +98,58 @@ function fillFromMedia(m) {
   if (color) filled.push('couleur');
   const note = known ? '' : `<br><small>Total inconnu (série en cours) : mis à ${total}, à ajuster. Il se mettra à jour tout seul à la prochaine synchro.</small>`;
   aidResults.innerHTML = `<p class="muted">✅ Lié à AniList. Rempli : ${filled.join(', ')}. Les sorties seront suivies.${note}</p>`;
+  if (!author || !known || !cover) fillGaps(m);
+}
+
+// ---------- Sources de secours (sources.js) ----------
+async function showFallbackResults(q, why) {
+  const alt = typeof searchFallback === 'function' ? await searchFallback(q) : [];
+  if (aidSearch.value.trim() !== q) return;   // la saisie a changé entre-temps
+  if (!alt.length) {
+    aidResults.innerHTML = `<p class="muted">${why} Aucune source de secours n'a trouvé de résultat.</p>`;
+    return;
+  }
+  aidResults.innerHTML = `<p class="muted">${why} Résultats de secours :</p>`;
+  alt.forEach(item => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'aid-item';
+    const label = item.type === 'anime' ? 'Anime' : item.type === 'ln' ? 'Light Novel' : 'Manga';
+    b.innerHTML = `<img src="${escapeHTML(item.cover)}" alt="">
+      <span><strong>${escapeHTML(item.title)}</strong><br>
+      <small>${label}${item.year ? ' · ' + item.year : ''} · via ${item.source}</small></span>`;
+    b.addEventListener('click', () => fillFromAlt(item));
+    aidResults.appendChild(b);
+  });
+}
+
+function fillFromAlt(item) {
+  document.getElementById('book-title').value = item.title;
+  document.getElementById('book-type').value = item.type;
+  document.getElementById('book-total').value = Math.max(1, item.total || (item.type === 'anime' ? 12 : 1));
+  document.getElementById('book-aid').value = '';
+  if (item.author) document.getElementById('book-author').value = item.author;
+  if (item.cover) { imageUrlInput.value = item.cover; setImagePreview(item.cover); }
+  updateFormLabels();
+  aidResults.innerHTML = `<p class="muted">✅ Rempli depuis ${item.source}. Cette œuvre n'est pas liée à AniList : pas de suivi automatique des sorties.${item.total ? '' : '<br><small>Total inconnu, à ajuster à la main.</small>'}</p>`;
+}
+
+// Complète les infos manquantes d'un résultat AniList avec les sources de secours
+async function fillGaps(m) {
+  if (typeof searchFallback !== 'function') return;
+  const title = mediaTitle(m);
+  const alt = (await searchFallback(title, mediaType(m))).find(r => closeEnough(r.title, title));
+  if (!alt) return;
+  const added = [];
+  const authorInput = document.getElementById('book-author');
+  if (!authorInput.value && alt.author) { authorInput.value = alt.author; added.push('auteur'); }
+  if (!currentImageData && alt.cover) { imageUrlInput.value = alt.cover; setImagePreview(alt.cover); added.push('couverture'); }
+  const known = mediaType(m) === 'anime' ? (m.episodes || (m.nextAiringEpisode && m.nextAiringEpisode.episode - 1)) : m.volumes;
+  if (!known && alt.total) {
+    document.getElementById('book-total').value = alt.total;
+    added.push(mediaType(m) === 'anime' ? `${alt.total} épisodes` : `${alt.total} tomes`);
+  }
+  if (added.length) aidResults.insertAdjacentHTML('beforeend', `<p class="muted">➕ Complété via ${alt.source} : ${added.join(', ')}.</p>`);
 }
 
 // ---------- Synchronisation ----------

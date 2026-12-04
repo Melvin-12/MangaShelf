@@ -10,7 +10,7 @@
 
   /* ---------- Thème : mémorisé + transition circulaire ---------- */
   try {
-    if (localStorage.getItem(THEME_KEY) === 'dark') document.body.classList.add('dark-mode');
+    if ((typeof store !== 'undefined' ? store : localStorage).getItem(THEME_KEY) === 'dark') document.body.classList.add('dark-mode');
   } catch (e) {}
 
   function paintThemeBtn(animate) {
@@ -34,7 +34,7 @@
     const apply = () => {
       document.body.classList.toggle('dark-mode');
       try {
-        localStorage.setItem(THEME_KEY, document.body.classList.contains('dark-mode') ? 'dark' : 'light');
+        (typeof store !== 'undefined' ? store : localStorage).setItem(THEME_KEY, document.body.classList.contains('dark-mode') ? 'dark' : 'light');
       } catch (err) {}
       paintThemeBtn(true);
     };
@@ -105,4 +105,17 @@
       ripple.addEventListener('animationend', () => ripple.remove());
     });
   });
+})();
+
+/* ---------- Bouton « + » flottant (affiché seulement sur téléphone via le CSS) ---------- */
+(() => {
+  const addBtn = document.getElementById('open-modal-btn');
+  if (!addBtn) return;
+  const fab = document.createElement('button');
+  fab.type = 'button';
+  fab.className = 'fab';
+  fab.setAttribute('aria-label', 'Ajouter une œuvre');
+  fab.textContent = '+';
+  fab.addEventListener('click', () => addBtn.click());
+  document.body.appendChild(fab);
 })();

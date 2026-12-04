@@ -1091,3 +1091,148 @@ body.dark-mode .blob.b3 { opacity: 0.14; }
   .tabs { width: 100%; }
   .tab { flex: 1; justify-content: center; }
 }
+
+/* Couvertures par tome */
+.vol-tag {
+  position: absolute;
+  left: 1.5rem; bottom: 0.7rem;
+  z-index: 3;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.75rem; font-weight: 700;
+  color: #fff;
+  background: rgba(13, 15, 28, 0.62);
+  backdrop-filter: blur(6px);
+  border-radius: 999px;
+}
+.check-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.6rem; font-size: 0.85rem; font-weight: 500; color: var(--text-muted); cursor: pointer; }
+.check-row input { width: 18px; height: 18px; padding: 0; accent-color: var(--primary); }
+
+.vol-cover-btn { align-self: flex-start; margin-top: 0.5rem; font-size: 0.85rem; }
+
+.storage-warning {
+  margin-bottom: 1.25rem;
+  padding: 0.8rem 1rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  border-radius: 12px;
+}
+body.dark-mode .storage-warning { color: #fde68a; background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); }
+
+/* =====================================================
+   TÉLÉPHONE : mise en page moins linéaire
+   (grille à 2 colonnes décalées, stats 2x2, navigation en bas, fenêtre en tiroir)
+   ===================================================== */
+.fab { display: none; }
+
+@media (max-width: 640px) {
+  .container { padding: 0 0.85rem 7rem; margin-top: 1rem; }
+  .header-container { padding: 0 0.85rem; gap: 0.5rem; }
+  .brand h1 { font-size: 1.25rem; }
+  .brand svg { width: 34px; height: 34px; padding: 7px; }
+
+  /* barre d'actions : une seule rangée qu'on fait glisser, le « + » passe en bouton flottant */
+  .header-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0.2rem 0 0.35rem; }
+  .header-actions::-webkit-scrollbar { display: none; }
+  .header-actions .btn-secondary, .header-actions .btn-primary { flex: 0 0 auto; font-size: 0.8rem; padding: 0.45rem 0.8rem; }
+  #open-modal-btn { display: none; }
+
+  .fab {
+    display: grid; place-items: center;
+    position: fixed;
+    right: 0.9rem;
+    bottom: calc(0.8rem + env(safe-area-inset-bottom, 0px));
+    z-index: 30;
+    width: 56px; height: 56px;
+    padding: 0;
+    font-size: 2rem; line-height: 1;
+    color: #fff;
+    border: none; border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary), #8a4ae8);
+    box-shadow: 0 14px 28px -8px rgba(75, 63, 224, 0.75);
+  }
+  .fab:active { transform: scale(0.92); }
+
+  /* navigation en bas, façon application */
+  .tabs {
+    position: fixed;
+    left: 0.85rem; right: 5rem;
+    bottom: calc(0.8rem + env(safe-area-inset-bottom, 0px));
+    z-index: 30;
+    width: auto; margin: 0;
+    background: var(--bg-header);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 14px 30px -10px rgba(13, 15, 28, 0.5);
+  }
+  .tab { flex: 1; justify-content: center; padding: 0.7rem 0.3rem; font-size: 0.85rem; }
+
+  /* statistiques : grille 2 x 2 compacte */
+  .stats-grid { grid-template-columns: 1fr 1fr; gap: 0.7rem; margin-bottom: 1.25rem; }
+  .stat-card { padding: 0.9rem 0.8rem 0.85rem 1.1rem; border-radius: 14px; }
+  .stat-label { font-size: 0.74rem; padding-right: 2.2rem; }
+  .stat-value { font-size: 1.55rem; }
+  .stat-sub { font-size: 0.7rem; }
+  .stat-icon { width: 32px; height: 32px; top: 0.7rem; right: 0.6rem; font-size: 1rem; border-radius: 10px; }
+  .stat-ring { width: 36px; height: 36px; top: 0.65rem; right: 0.6rem; }
+  .stat-bar { margin-top: 0.45rem; height: 6px; }
+
+  /* recherche + filtres qui défilent sur une ligne */
+  .controls-bar { gap: 0.6rem; margin-bottom: 1.1rem; }
+  #search-input { min-width: 0; width: 100%; flex: 1 1 100%; }
+  .filters { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 0.2rem; }
+  .filters::-webkit-scrollbar { display: none; }
+  .filters select { flex: 0 0 auto; width: auto; font-size: 0.85rem; padding: 0.55rem 0.8rem; }
+
+  /* bibliothèque : 2 colonnes décalées au lieu d'une longue liste */
+  .library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; align-items: start; }
+  .book-card:nth-child(even) { margin-top: 1.4rem; }
+  .book-card:hover { transform: none; }
+
+  .card-cover-placeholder { font-size: 2.6rem; }
+  .card-overlay-top { left: 1.15rem; top: 0.5rem; right: 0.5rem; }
+  .badge { font-size: 0.6rem; padding: 0.18rem 0.5rem; }
+  .icon-btn { font-size: 0.8rem; padding: 0.2rem 0.25rem; }
+  .vol-tag { left: 1.15rem; bottom: 0.5rem; font-size: 0.66rem; padding: 0.15rem 0.5rem; }
+
+  .card-body { padding: 0.7rem 0.75rem 0.8rem 1rem; gap: 0.55rem; }
+  .book-title {
+    font-size: 0.98rem;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .book-author { font-size: 0.74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .progress-header { font-size: 0.74rem; }
+  .progress-bar-bg { height: 8px; }
+  .star { font-size: 0.95rem; }
+  .chip { font-size: 0.66rem; padding: 0.15rem 0.5rem; }
+
+  /* compteurs : une ligne par réglage (libellé à gauche, - 0 + à droite) */
+  .volume-controls { grid-template-columns: 1fr; gap: 0.35rem; padding-top: 0.55rem; }
+  .control-box { flex-direction: row; justify-content: space-between; align-items: center; padding: 0.3rem 0.45rem; }
+  .control-label { margin: 0; font-size: 0.68rem; }
+  .stepper { gap: 0.3rem; }
+  .stepper button { width: 26px; height: 26px; }
+  .stepper-value { font-size: 0.95rem; min-width: 20px; }
+
+  /* sorties */
+  .release-item { padding: 0.75rem 0.8rem; gap: 0.7rem; }
+  .release-icon { width: 38px; height: 38px; font-size: 1.2rem; }
+
+  /* fenêtre d'ajout : tiroir qui monte du bas */
+  .modal { align-items: flex-end; padding: 0; }
+  .modal-content {
+    max-width: none;
+    max-height: 92vh;
+    padding: 1.2rem 1rem calc(1.2rem + env(safe-area-inset-bottom, 0px));
+    border-radius: 22px 22px 0 0;
+    animation: sheet-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .form-row { grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+
+  /* décor allégé */
+  .blob { filter: blur(60px); }
+}
+
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
