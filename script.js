@@ -2,12 +2,8 @@
 const STORAGE_KEY = 'mangashelf_library_v2';
 
 // Données d'exemple initiales
-const DEFAULT_BOOKS = [
-  { id: '1', title: 'Berserk', author: 'Kentaro Miura', type: 'manga', read: 34, total: 42, color: '#dc2626', image: '' },
-  { id: '2', title: 'Mushoku Tensei', author: 'Rifujin na Magonote', type: 'ln', read: 18, total: 26, color: '#7c3aed', image: '' },
-  { id: '3', title: 'Frieren', author: 'Kanehito Yamada', type: 'manga', read: 13, total: 13, color: '#059669', image: '', rating: 5 },
-  { id: '4', title: 'Dandadan', author: 'Yukinobu Tatsu', type: 'anime', read: 6, total: 12, color: '#f59e0b', image: '', rating: 4 }
-];
+// Aucune donnée par défaut : la bibliothèque est vide à la première ouverture
+const DEFAULT_BOOKS = [];
 
 // État de l'application
 const TYPES = {
@@ -134,8 +130,9 @@ function render() {
     const initials = book.title.slice(0, 2).toUpperCase();
 
     // Affichage de l'image ou d'une couverture colorée avec initiales
-    const coverVisual = book.image
-      ? `<img src="${escapeHTML(book.image)}" alt="${escapeHTML(book.title)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+    const cover = coverFor(book);
+    const coverVisual = cover.url
+      ? `<img src="${escapeHTML(cover.url)}" alt="${escapeHTML(book.title)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
          <div class="card-cover-placeholder" style="display:none; background-color: ${book.color}">${escapeHTML(initials)}</div>`
       : `<div class="card-cover-placeholder" style="background-color: ${book.color}">${escapeHTML(initials)}</div>`;
 
@@ -201,6 +198,12 @@ function render() {
         card.querySelector('.card-cover').style.aspectRatio = String(r);
       };
       if (coverImg.complete) fitRatio(); else coverImg.addEventListener('load', fitRatio);
+    }
+    if (cover.vol) {
+      const tag = document.createElement('span');
+      tag.className = 'vol-tag';
+      tag.textContent = 'Tome ' + cover.vol;
+      card.querySelector('.card-cover').appendChild(tag);
     }
     libraryGrid.appendChild(card);
   });
@@ -320,6 +323,7 @@ function openModal() {
 
 function closeModal() {
   modal.classList.add('hidden');
+  pendingVc = undefined;
   hideTitleError();
   showCoverStatus('');
   bookForm.reset();
@@ -342,6 +346,7 @@ window.openEditModal = function(id) {
   document.getElementById('book-read').value = book.read;
   document.getElementById('book-total').value = book.total;
   document.getElementById('book-color').value = book.color;
+  document.getElementById('book-volcovers').checked = book.vcOn !== false;
   document.getElementById('book-rating').value = book.rating || 0;
   document.getElementById('book-aid').value = book.aid || '';
   document.getElementById('book-next-date').value = book.nextDate || '';
@@ -381,6 +386,7 @@ bookForm.addEventListener('submit', async (e) => {
   const aid = parseInt(document.getElementById('book-aid').value, 10) || null;
   const nextDate = document.getElementById('book-next-date').value;
   const nextNote = document.getElementById('book-next-note').value.trim();
+  const vcOn = document.getElementById('book-volcovers').checked;
   // Doublon : même titre ET même format (un manga et un light novel du même nom restent autorisés)
   const duplicate = books.some(b => b.id !== id && b.type === type && normalizeTitle(b.title) === normalizeTitle(title));
   if (duplicate) {
@@ -401,7 +407,7 @@ bookForm.addEventListener('submit', async (e) => {
   if (id) {
     const index = books.findIndex(b => b.id === id);
     if (index !== -1) {
-      books[index] = { ...books[index], title, author, type, read, total, color, image, rating, aid, nextDate, nextNote, auto: !!aid };
+      books[index] = { ...books[index], title, author, type, read, total, color, image, rating, aid, nextDate, nextNote, auto: !!aid, vcOn };
     }
   } else {
     books.unshift({
@@ -417,12 +423,20 @@ bookForm.addEventListener('submit', async (e) => {
       aid,
       nextDate,
       nextNote,
-      auto: !!aid
+      auto: !!aid,
+      vcOn
     });
   }
 
+  const savedBook = id ? books.find(b => b.id === id) : books[0];
+  if (savedBook && pendingVc !== undefined) {
+    savedBook.vc = pendingVc || savedBook.vc || null;
+    savedBook.vcTitle = title;
+    savedBook.vcV = VC_VERSION;
+  }
   saveLibrary();
   closeModal();
+  ensureVolumeCovers(id ? books.find(b => b.id === id) : books[0]);
   if (aid && typeof refreshReleases === 'function') refreshReleases();
 });
 
@@ -506,7 +520,10 @@ async function fetchCover(title, type) {
       clearTimeout(timer);
     }
   }
-  return (await ask(strict)) || (strict ? await ask(null) : '');
+  const fromAnilist = (await ask(strict)) || (strict ? await ask(null) : '');
+  if (fromAnilist) return fromAnilist;
+  // Sources de secours (sources.js) : Jikan puis Kitsu
+  return typeof fallbackCover === 'function' ? await fallbackCover(title, type) : '';
 }
 
 const coverStatus = document.getElementById('cover-status');
@@ -530,24 +547,170 @@ document.getElementById('auto-cover-btn').addEventListener('click', async () => 
   }
 });
 
-// Compléter toutes les œuvres qui n'ont pas encore d'image
+// ---------- Couvertures par tome (MangaDex : une image par volume) ----------
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+function volUrl(vc, n) {
+  return vc.u ? vc.u[n] : `https://uploads.mangadex.org/covers/${vc.id}/${vc.f[n]}.512.jpg`;
+}
+
+function coverFor(book) {
+  const map = book.vc && (book.vc.u || book.vc.f);
+  if (book.vcOn !== false && map) {
+    let n = Math.floor(book.read || 0);
+    while (n >= 1 && !map[n]) n--;
+    if (n < 1 && !book.image && map[1]) n = 1;
+    if (n >= 1) return { url: volUrl(book.vc, n), vol: n };
+  }
+  return { url: book.image, vol: null };
+}
+
+// undefined = réseau indisponible (on réessaiera), null = introuvable, objet = trouvé
+async function fetchMangadexCovers(title) {
+  async function get(url) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal });
+      return res.ok ? await res.json() : null;
+    } catch (err) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const found = await get(`https://api.mangadex.org/manga?title=${encodeURIComponent(title)}&limit=5&order[relevance]=desc`);
+  if (!found) return undefined;
+  const key = normalizeTitle(title);
+  const names = (m) => [m.attributes.title, ...(m.attributes.altTitles || [])].flatMap(o => Object.values(o)).map(normalizeTitle);
+  const list = found.data || [];
+  const match = list.find(m => names(m).includes(key)) ||
+                list.find(m => names(m).some(n => n && (n.includes(key) || key.includes(n))));
+  if (!match) return null;
+
+  const all = [];
+  let offset = 0, total = 1;
+  while (offset < total && offset < 300) {
+    const page = await get(`https://api.mangadex.org/cover?manga[]=${match.id}&limit=100&offset=${offset}&order[volume]=asc`);
+    if (!page) { if (!all.length) return undefined; break; }
+    total = page.total || 0;
+    (page.data || []).forEach(c => {
+      const v = c.attributes.volume;
+      if (/^\d+$/.test(v || '')) all.push({ n: String(parseInt(v, 10)), loc: c.attributes.locale, file: c.attributes.fileName });
+    });
+    offset += 100;
+  }
+  if (!all.length) return null;
+
+  // une seule langue d'édition pour garder un style cohérent : la plus complète (fr > ja > en en cas d'égalité)
+  const pref = { fr: 0, ja: 1, en: 2 };
+  const count = {};
+  all.forEach(c => { count[c.loc] = (count[c.loc] || 0) + 1; });
+  const best = Object.keys(count).sort((x, y) => count[y] - count[x] || (pref[x] ?? 9) - (pref[y] ?? 9))[0];
+  const f = {};
+  all.filter(c => c.loc === best).concat(all).forEach(c => { if (!f[c.n]) f[c.n] = c.file; });
+  return { id: match.id, f, src: 'MangaDex' };
+}
+
+// Secours : Google Books (un résultat par tome, le numéro est lu dans le titre)
+async function fetchGoogleCovers(title) {
+  const key = normalizeTitle(title);
+  const u = {};
+  let failed = true;
+  for (const start of [0, 40]) {
+    const json = await fetchJSON(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent('intitle:' + title)}&maxResults=40&startIndex=${start}&printType=books`);
+    if (!json) break;
+    failed = false;
+    (json.items || []).forEach(it => {
+      const v = it.volumeInfo || {};
+      const full = `${v.title || ''} ${v.subtitle || ''}`;
+      if (!normalizeTitle(full).includes(key)) return;
+      const m = full.match(/(?:tome|vol(?:ume)?\.?|t\.)\s*0*(\d+)/i) || full.match(/(?:^|\s)0*(\d+)\s*$/);
+      const img = v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail);
+      if (m && img && !u[m[1]]) u[m[1]] = img.replace('http://', 'https://').replace('&edge=curl', '');
+    });
+    if (!json.items || json.items.length < 40) break;
+  }
+  if (failed) return undefined;
+  return Object.keys(u).length >= 2 ? { u, src: 'Google Books' } : null;
+}
+
+// MangaDex d'abord, Google Books ensuite. undefined = aucune source joignable
+async function fetchVolumeCovers(title) {
+  const md = await fetchMangadexCovers(title);
+  if (md) return md;
+  const gb = await fetchGoogleCovers(title);
+  if (gb) return gb;
+  return md === undefined && gb === undefined ? undefined : null;
+}
+
+const VC_VERSION = 2;
+function needsVolumeCovers(b) {
+  return b.type !== 'anime' && (b.vcV !== VC_VERSION || b.vcTitle !== b.title);
+}
+
+async function ensureVolumeCovers(book) {
+  if (!book || !needsVolumeCovers(book)) return;
+  const vc = await fetchVolumeCovers(book.title);
+  if (vc === undefined) return;
+  book.vc = vc || book.vc || null;
+  book.vcTitle = book.title;
+  book.vcV = VC_VERSION;
+  saveLibrary();
+}
+
+// Bouton de la fenêtre d'édition : recherche forcée avec un retour visible
+let pendingVc;   // undefined = inchangé
+document.getElementById('vol-cover-btn').addEventListener('click', async () => {
+  const title = document.getElementById('book-title').value.trim();
+  if (!title) { showCoverStatus('Saisis d’abord un titre.'); return; }
+  if (document.getElementById('book-type').value === 'anime') { showCoverStatus('Les animes n’ont pas de tomes.'); return; }
+  showCoverStatus('Recherche des couvertures par tome…');
+  const vc = await fetchVolumeCovers(title);
+  if (vc === undefined) {
+    showCoverStatus('Aucune source joignable (réseau ou blocage du navigateur). Ouvre la console (F12) pour voir l’erreur.');
+    return;
+  }
+  pendingVc = vc;
+  if (!vc) { showCoverStatus('Aucune couverture par tome trouvée pour ce titre.'); return; }
+  const nums = Object.keys(vc.u || vc.f).map(Number).sort((x, y) => x - y);
+  showCoverStatus(`✅ ${nums.length} couvertures de tomes trouvées via ${vc.src} (tomes ${nums[0]} à ${nums[nums.length - 1]}). Enregistre pour les appliquer.`);
+});
+
+// Compléter les images manquantes et les couvertures par tome
 document.getElementById('bulk-cover-btn').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
-  const missing = books.filter(b => !b.image);
-  if (missing.length === 0) { alert('Toutes tes œuvres ont déjà une couverture.'); return; }
+  const noImage = books.filter(b => !b.image);
+  const noVol = books.filter(needsVolumeCovers);
+  if (!noImage.length && !noVol.length) { alert('Toutes tes œuvres ont déjà leurs couvertures.'); return; }
   const original = btn.innerHTML;
   btn.disabled = true;
-  let found = 0;
-  for (let i = 0; i < missing.length; i++) {
-    btn.textContent = `🖼️ ${i + 1}/${missing.length}…`;
-    const url = await fetchCover(missing[i].title, missing[i].type);
-    if (url) { missing[i].image = url; found++; }
+  let foundImg = 0, foundVol = 0;
+  for (let i = 0; i < noImage.length; i++) {
+    btn.textContent = `🖼️ ${i + 1}/${noImage.length}…`;
+    const url = await fetchCover(noImage[i].title, noImage[i].type);
+    if (url) { noImage[i].image = url; foundImg++; }
+  }
+  for (let i = 0; i < noVol.length; i++) {
+    btn.textContent = `📚 ${i + 1}/${noVol.length}…`;
+    await ensureVolumeCovers(noVol[i]);
+    if (noVol[i].vc) foundVol++;
+    await sleep(600);
   }
   btn.innerHTML = original;
   btn.disabled = false;
   saveLibrary();
-  alert(`${found} couverture(s) trouvée(s) sur ${missing.length}.`);
+  alert(`${foundImg} couverture(s) trouvée(s) sur ${noImage.length}. ${foundVol} œuvre(s) avec couvertures par tome.`);
 });
 
 // Lancement initial
 render();
+
+// Récupère en arrière-plan les couvertures par tome des œuvres qui n'en ont pas encore
+(async () => {
+  for (const b of books.filter(needsVolumeCovers)) {
+    await ensureVolumeCovers(b);
+    await sleep(700);
+  }
+})();
