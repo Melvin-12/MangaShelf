@@ -91,8 +91,7 @@
   const amb = document.createElement('div');
   amb.className = 'ambient';
   amb.setAttribute('aria-hidden', 'true');
-  amb.innerHTML = '<i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>' +
-    '<span class="side-kanji left">漫画 ライトノベル</span><span class="side-kanji right">読書記録</span>';
+  amb.innerHTML = '<span class="side-kanji left">漫画 ライトノベル</span><span class="side-kanji right">読書記録</span>';
   document.body.prepend(amb);
 
   let tick = false;

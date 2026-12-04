@@ -12,11 +12,46 @@ const TYPES = {
   anime: { label: 'Anime',       read: 'Épisodes vus', total: 'Total épisodes' }
 };
 
+// Stockage sûr : si le navigateur bloque localStorage, on garde les données en mémoire au lieu de planter
+const store = (() => {
+  try {
+    localStorage.setItem('__t', '1'); localStorage.removeItem('__t');
+    return localStorage;
+  } catch (e) {
+    const mem = {};
+    return { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+  }
+})();
+
+// Nettoie une œuvre (données chargées ou importées) pour éviter plantages et injections
+function sanitizeBook(b, i) {
+  if (!b || typeof b !== 'object' || typeof b.title !== 'string' || !b.title.trim()) return null;
+  const total = Math.max(1, Math.floor(Number(b.total)) || 1);
+  const read = Math.max(0, Math.min(total, Math.floor(Number(b.read)) || 0));
+  return { ...b,
+    id: String(b.id ?? Date.now() + '' + i).replace(/[^\w-]/g, ''),
+    title: b.title.trim(),
+    author: typeof b.author === 'string' ? b.author : '',
+    type: ['manga', 'ln', 'anime'].includes(b.type) ? b.type : 'manga',
+    total, read,
+    color: /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : '#6366f1',
+    rating: Math.max(0, Math.min(5, Math.floor(Number(b.rating)) || 0)),
+    image: typeof b.image === 'string' ? b.image : '',
+    nextDate: /^\d{4}-\d{2}-\d{2}$/.test(b.nextDate || '') ? b.nextDate : '',
+    nextNote: typeof b.nextNote === 'string' ? b.nextNote : '',
+    aid: Number.isInteger(b.aid) ? b.aid : null,
+    meta: b.meta && typeof b.meta === 'object' && Array.isArray(b.meta.sequels || []) ? b.meta : undefined };
+}
+function sanitizeLibrary(list) {
+  const seen = new Set();
+  return list.map(sanitizeBook).filter(b => b && !seen.has(b.id) && seen.add(b.id));
+}
+
 function loadBooks() {
   try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(data) ? data : DEFAULT_BOOKS;
-  } catch (e) { return DEFAULT_BOOKS; }
+    const data = JSON.parse(store.getItem(STORAGE_KEY));
+    return Array.isArray(data) ? sanitizeLibrary(data) : [];
+  } catch (e) { return []; }
 }
 let books = loadBooks();
 let currentImageData = ''; // Stocke l'URL ou le Base64 compressé dans la modale
@@ -62,7 +97,7 @@ document.getElementById('book-type').addEventListener('change', hideTitleError);
 // Sauvegarde dans localStorage
 function saveLibrary() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
+    store.setItem(STORAGE_KEY, JSON.stringify(books));
   } catch (e) {
     alert("Attention : l'espace de stockage local est plein. Essayez d'utiliser des liens URL pour vos images ou exportez vos données.");
   }
@@ -88,13 +123,13 @@ function render() {
   updateStats();
   if (typeof renderReleases === 'function') renderReleases();
 
-  const query = searchInput.value.toLowerCase();
+  const query = normalizeTitle(searchInput.value);
   const typeVal = filterType.value;
   const statusVal = filterStatus.value;
 
   const filteredBooks = books.filter(book => {
-    const matchesSearch = book.title.toLowerCase().includes(query) || 
-                          (book.author && book.author.toLowerCase().includes(query));
+    const matchesSearch = normalizeTitle(book.title).includes(query) ||
+                          (book.author && normalizeTitle(book.author).includes(query));
     const matchesType = typeVal === 'all' || book.type === typeVal;
     
     let matchesStatus = true;
@@ -126,15 +161,15 @@ function render() {
     const meta = TYPES[book.type] || TYPES.manga;
     const rating = book.rating || 0;
     const stars = [1,2,3,4,5].map(n =>
-      `<button class="star ${n <= rating ? 'on' : ''}" onclick="setRating('${book.id}', ${n})" title="${n}/5">★</button>`).join('');
+      `<button class="star ${n <= rating ? 'on' : ''}" onclick="setRating('${book.id}', ${n})" title="${n}/5" aria-label="Noter ${n} sur 5" aria-pressed="${n <= rating}">★</button>`).join('');
     const initials = book.title.slice(0, 2).toUpperCase();
 
     // Affichage de l'image ou d'une couverture colorée avec initiales
     const cover = coverFor(book);
     const coverVisual = cover.url
       ? `<img src="${escapeHTML(cover.url)}" alt="${escapeHTML(book.title)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-         <div class="card-cover-placeholder" style="display:none; background-color: ${book.color}">${escapeHTML(initials)}</div>`
-      : `<div class="card-cover-placeholder" style="background-color: ${book.color}">${escapeHTML(initials)}</div>`;
+         <div class="card-cover-placeholder" style="display:none; background-color: ${escapeHTML(book.color)}">${escapeHTML(initials)}</div>`
+      : `<div class="card-cover-placeholder" style="background-color: ${escapeHTML(book.color)}">${escapeHTML(initials)}</div>`;
 
     const card = document.createElement('article');
     card.className = 'book-card';
@@ -144,8 +179,8 @@ function render() {
         <div class="card-overlay-top">
           <span class="badge ${book.type}">${meta.label}</span>
           <div class="card-actions-top">
-            <button class="icon-btn" onclick="openEditModal('${book.id}')" title="Modifier">✏️</button>
-            <button class="icon-btn delete" onclick="deleteBook('${book.id}')" title="Supprimer">🗑️</button>
+            <button class="icon-btn" onclick="openEditModal('${book.id}')" title="Modifier" aria-label="Modifier ${escapeHTML(book.title)}">✏️</button>
+            <button class="icon-btn delete" onclick="deleteBook('${book.id}')" title="Supprimer" aria-label="Supprimer ${escapeHTML(book.title)}">🗑️</button>
           </div>
         </div>
       </div>
@@ -172,18 +207,18 @@ function render() {
           <div class="control-box">
             <span class="control-label">${meta.read}</span>
             <div class="stepper">
-              <button onclick="changeRead('${book.id}', -1)">-</button>
+              <button onclick="changeRead('${book.id}', -1)" aria-label="${meta.read} : moins">-</button>
               <span class="stepper-value">${book.read}</span>
-              <button onclick="changeRead('${book.id}', 1)">+</button>
+              <button onclick="changeRead('${book.id}', 1)" aria-label="${meta.read} : plus">+</button>
             </div>
           </div>
 
           <div class="control-box">
             <span class="control-label">${meta.total}</span>
             <div class="stepper">
-              <button onclick="changeTotal('${book.id}', -1)">-</button>
+              <button onclick="changeTotal('${book.id}', -1)" aria-label="${meta.total} : moins">-</button>
               <span class="stepper-value">${book.total}</span>
-              <button onclick="changeTotal('${book.id}', 1)">+</button>
+              <button onclick="changeTotal('${book.id}', 1)" aria-label="${meta.total} : plus">+</button>
             </div>
           </div>
         </div>
@@ -232,8 +267,10 @@ function compressImage(file, maxWidth = 600, quality = 0.8, maxHeight = 900) {
         ctx.drawImage(img, 0, 0, width, height);
         resolve(canvas.toDataURL('image/jpeg', quality));
       };
+      img.onerror = () => resolve('');
       img.src = e.target.result;
     };
+    reader.onerror = () => resolve('');
     reader.readAsDataURL(file);
   });
 }
@@ -263,6 +300,7 @@ imageFileInput.addEventListener('change', async (e) => {
   if (!file) return;
   imageUrlInput.value = '';
   const compressedDataUrl = await compressImage(file);
+  if (!compressedDataUrl) { showCoverStatus('Image illisible. Essaie un autre fichier.'); return; }
   setImagePreview(compressedDataUrl);
 });
 
@@ -370,6 +408,7 @@ document.getElementById('open-modal-btn').addEventListener('click', () => {
 
 document.getElementById('close-modal-btn').addEventListener('click', closeModal);
 document.getElementById('cancel-modal-btn').addEventListener('click', closeModal);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal(); });
 
 // Soumission du formulaire
 bookForm.addEventListener('submit', async (e) => {
@@ -447,7 +486,7 @@ filterStatus.addEventListener('change', render);
 sortBy.addEventListener('change', render);
 
 // Thème sombre / clair
-if (localStorage.getItem('mangashelf_theme') === 'dark') document.body.classList.add('dark-mode');
+if (store.getItem('mangashelf_theme') === 'dark') document.body.classList.add('dark-mode');
 // Le bouton thème est géré par header-fx.js (transition circulaire + mémorisation)
 
 // Export JSON
@@ -455,7 +494,7 @@ document.getElementById('export-btn').addEventListener('click', () => {
   const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(books, null, 2));
   const downloadAnchor = document.createElement('a');
   downloadAnchor.setAttribute("href", dataStr);
-  downloadAnchor.setAttribute("download", "mangashelf_backup.json");
+  downloadAnchor.setAttribute("download", "suivlecture_backup.json");
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
   downloadAnchor.remove();
@@ -470,22 +509,25 @@ document.getElementById('import-input').addEventListener('change', (e) => {
   reader.onload = (event) => {
     try {
       const imported = JSON.parse(event.target.result);
-      if (Array.isArray(imported)) {
-        books = imported;
-        saveLibrary();
-        alert('Bibliothèque importée avec succès !');
-      }
+      if (!Array.isArray(imported)) throw new Error('format');
+      const clean = sanitizeLibrary(imported);
+      if (!clean.length && imported.length) throw new Error('vide');
+      if (!confirm(`Remplacer ta bibliothèque actuelle (${books.length} œuvre(s)) par ${clean.length} œuvre(s) importée(s) ?`)) return;
+      books = clean;
+      saveLibrary();
+      alert('Bibliothèque importée avec succès !');
     } catch (err) {
       alert('Fichier JSON invalide.');
     }
   };
+  reader.onloadend = () => { e.target.value = ''; };   // permet de réimporter le même fichier
   reader.readAsText(file);
 });
 
 // Sécurité XSS pour l'affichage texte
 function escapeHTML(str) {
-  if (!str) return '';
-  return str.replace(/[&<>'"]/g, tag => ({
+  if (str === null || str === undefined) return '';
+  return String(str).replace(/[&<>'"]/g, tag => ({
     '&': '&amp;',
     '<': '&lt;',
     '>': '&gt;',

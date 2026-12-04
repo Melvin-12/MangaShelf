@@ -1236,3 +1236,12 @@ body.dark-mode .storage-warning { color: #fde68a; background: rgba(245, 158, 11,
 }
 
 @keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+
+/* =====================================================
+   CORRECTIFS
+   ===================================================== */
+a.brand { text-decoration: none; color: inherit; cursor: pointer; }
+.header-actions label.btn-secondary { cursor: pointer; }
+.aid-noimg { width: 40px; height: 56px; flex-shrink: 0; border-radius: 6px; border: 1px dashed var(--border-color); background: var(--bg-card); }
+.modal-content { max-height: 90vh; max-height: 90dvh; }
+@media (max-width: 640px) { .modal-content { max-height: 92vh; max-height: 92dvh; } }

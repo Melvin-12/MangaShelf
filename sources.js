@@ -65,7 +65,7 @@ async function searchFallback(q, type) {
 // Même titre (ou titre contenu dans l'autre) : évite de remplir avec une mauvaise série
 function closeEnough(a, b) {
   const x = normalizeTitle(a), y = normalizeTitle(b);
-  return !!x && !!y && (x === y || x.includes(y) || y.includes(x));
+  return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x))));
 }
 
 async function fallbackCover(title, type) {

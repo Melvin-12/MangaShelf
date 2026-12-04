@@ -44,16 +44,18 @@ const mediaType = m => m.type === 'ANIME' ? 'anime' : (m.format === 'NOVEL' ? 'l
 // ---------- Recherche dans la modale ----------
 const aidSearch = document.getElementById('aid-search');
 const aidResults = document.getElementById('aid-results');
-let searchTimer;
+let searchTimer, searchSeq = 0;
 
 aidSearch.addEventListener('input', () => {
   clearTimeout(searchTimer);
   const q = aidSearch.value.trim();
-  if (q.length < 2) { aidResults.innerHTML = ''; return; }
+  if (q.length < 2) { searchSeq++; aidResults.innerHTML = ''; return; }
   searchTimer = setTimeout(async () => {
+    const seq = ++searchSeq;   // ignore les réponses d'une ancienne saisie
     aidResults.innerHTML = '<p class="muted">Recherche…</p>';
     try {
       const data = await gql(SEARCH_Q, { s: q });
+      if (seq !== searchSeq) return;
       const list = data.Page.media;
       aidResults.innerHTML = '';
       if (!list.length) { await showFallbackResults(q, 'Aucun résultat sur AniList.'); return; }
@@ -68,6 +70,7 @@ aidSearch.addEventListener('input', () => {
         aidResults.appendChild(b);
       });
     } catch (e) {
+      if (seq !== searchSeq) return;
       await showFallbackResults(q, 'AniList indisponible.');
     }
   }, 400);
@@ -115,7 +118,7 @@ async function showFallbackResults(q, why) {
     b.type = 'button';
     b.className = 'aid-item';
     const label = item.type === 'anime' ? 'Anime' : item.type === 'ln' ? 'Light Novel' : 'Manga';
-    b.innerHTML = `<img src="${escapeHTML(item.cover)}" alt="">
+    b.innerHTML = `${item.cover ? `<img src="${escapeHTML(item.cover)}" alt="">` : '<span class="aid-noimg"></span>'}
       <span><strong>${escapeHTML(item.title)}</strong><br>
       <small>${label}${item.year ? ' · ' + item.year : ''} · via ${item.source}</small></span>`;
     b.addEventListener('click', () => fillFromAlt(item));
@@ -177,7 +180,7 @@ async function refreshReleases() {
         if (t >= 1) { book.total = t; book.read = Math.min(book.read, t); }
       }
     });
-    localStorage.setItem(SYNC_KEY, Date.now().toString());
+    store.setItem(SYNC_KEY, Date.now().toString());
     saveLibrary();
   } catch (e) {
     info.textContent = 'Synchronisation impossible (réseau ?)';
@@ -222,7 +225,7 @@ function renderReleases() {
   badge.textContent = soon;
   badge.classList.toggle('hidden', !soon);
 
-  const last = +localStorage.getItem(SYNC_KEY);
+  const last = +store.getItem(SYNC_KEY);
   document.getElementById('sync-info').textContent = last
     ? 'Dernière synchro : ' + new Date(last).toLocaleString('fr-FR') : 'Pas encore synchronisé';
 
@@ -273,4 +276,4 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
 document.getElementById('refresh-btn').addEventListener('click', refreshReleases);
 
 renderReleases();
-if (Date.now() - (+localStorage.getItem(SYNC_KEY) || 0) > SYNC_EVERY_MS) refreshReleases();
+if (Date.now() - (+store.getItem(SYNC_KEY) || 0) > SYNC_EVERY_MS) refreshReleases();
