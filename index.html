@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>suivLecture — Suivi Manga, Light Novel & Anime</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- En-tête -->
+  <header>
+    <div class="header-container">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+        </svg>
+        <h1>suivLecture</h1>
+      </div>
+
+      <div class="header-actions">
+        <button id="theme-toggle" class="btn-secondary" title="Changer de thème">🌓 Thème</button>
+        <button id="export-btn" class="btn-secondary" title="Exporter en JSON">💾 Exporter</button>
+        <label for="import-input" class="btn-secondary" style="cursor: pointer;" title="Importer un fichier JSON">
+          📂 Importer
+          <input type="file" id="import-input" accept=".json" hidden>
+        </label>
+        <button id="bulk-cover-btn" class="btn-secondary" title="Chercher sur internet les couvertures manquantes">🖼️ Couvertures</button>
+        <button id="open-modal-btn" class="btn-primary">+ Ajouter une œuvre</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs">
+      <button class="tab active" data-view="library">📚 Bibliothèque</button>
+      <button class="tab" data-view="releases">🔔 Sorties <span id="releases-count" class="count hidden"></span></button>
+    </nav>
+
+    <div id="view-library">
+    <!-- Statistiques -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Séries suivies</span>
+        <span class="stat-value" id="stat-series">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Unités lues / vues</span>
+        <span class="stat-value" id="stat-volumes">0 / 0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Progression globale</span>
+        <span class="stat-value" id="stat-percent">0%</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Séries terminées</span>
+        <span class="stat-value" id="stat-completed">0</span>
+      </div>
+    </section>
+
+    <!-- Barre de recherche et filtres -->
+    <section class="controls-bar">
+      <input type="text" id="search-input" placeholder="Rechercher un titre ou un auteur...">
+      <div class="filters">
+        <select id="filter-type">
+          <option value="all">Tous les formats</option>
+          <option value="manga">Manga</option>
+          <option value="ln">Light Novel</option>
+          <option value="anime">Anime</option>
+        </select>
+        <select id="filter-status">
+          <option value="all">Tous les statuts</option>
+          <option value="reading">En cours</option>
+          <option value="completed">Terminé</option>
+          <option value="planned">À lire / voir</option>
+        </select>
+        <select id="sort-by">
+          <option value="recent">Plus récents</option>
+          <option value="title">Titre A→Z</option>
+          <option value="progress">Progression</option>
+          <option value="rating">Meilleure note</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Grille de la bibliothèque -->
+    <section id="library-grid" class="library-grid">
+      <!-- Les cartes sont générées dynamiquement par script.js -->
+    </section>
+    </div>
+
+    <!-- Vue Sorties & actualités -->
+    <div id="view-releases" class="hidden">
+      <div class="releases-toolbar">
+        <span id="sync-info" class="muted"></span>
+        <button id="refresh-btn" class="btn-secondary">🔄 Actualiser</button>
+      </div>
+      <div id="releases-list"></div>
+    </div>
+  </main>
+
+  <!-- Modale d'ajout / édition -->
+  <div id="book-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modal-title">Ajouter une œuvre</h2>
+        <button id="close-modal-btn" class="close-btn">&times;</button>
+      </div>
+      <form id="book-form">
+        <input type="hidden" id="book-id">
+        <input type="hidden" id="book-aid">
+
+        <div class="form-group">
+          <label for="aid-search">🔎 Rechercher sur AniList (remplit tout + active le suivi des sorties)</label>
+          <input type="search" id="aid-search" placeholder="Ex: Frieren, Dandadan..." autocomplete="off">
+          <div id="aid-results" class="aid-results"></div>
+        </div>
+        
+        <div class="form-group">
+          <label for="book-title">Titre *</label>
+          <input type="text" id="book-title" required placeholder="Ex: Berserk, Mushoku Tensei...">
+          <p id="title-error" class="form-error hidden"></p>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="book-type">Format</label>
+            <select id="book-type">
+              <option value="manga">Manga</option>
+              <option value="ln">Light Novel</option>
+              <option value="anime">Anime</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="book-author">Auteur (optionnel)</label>
+            <input type="text" id="book-author" placeholder="Ex: Kentaro Miura">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="book-read" id="label-read">Tomes lus</label>
+            <input type="number" id="book-read" min="0" value="0" required>
+          </div>
+          <div class="form-group">
+            <label for="book-total" id="label-total">Tomes dans la collection *</label>
+            <input type="number" id="book-total" min="1" value="1" required>
+          </div>
+        </div>
+
+        <!-- Section Image de couverture -->
+        <div class="form-group">
+          <label>Image de couverture (optionnel)</label>
+          <div class="image-input-wrapper">
+            <input type="url" id="book-image-url" placeholder="Coller un lien (URL) d'image...">
+            <div class="image-file-row">
+              <label for="book-image-file" class="btn-secondary file-upload-btn">
+                🖼️ Importer depuis l'appareil
+                <input type="file" id="book-image-file" accept="image/*" hidden>
+              </label>
+              <button type="button" id="auto-cover-btn" class="btn-secondary" title="Chercher la couverture sur internet à partir du titre">🔍 Trouver sur internet</button>
+              <button type="button" id="clear-image-btn" class="btn-secondary hidden">Retirer</button>
+            </div>
+          </div>
+          <p id="cover-status" class="cover-status hidden"></p>
+          <div id="image-preview-container" class="image-preview hidden">
+            <img id="image-preview" src="" alt="Aperçu de la couverture">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="book-rating">Note (0 = non notée)</label>
+          <input type="number" id="book-rating" min="0" max="5" value="0">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="book-next-date">Prochaine sortie (manuel)</label>
+            <input type="date" id="book-next-date">
+          </div>
+          <div class="form-group">
+            <label for="book-next-note">Détail</label>
+            <input type="text" id="book-next-note" placeholder="Ex: Tome 12 (VF)">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="book-color">Couleur d'accentuation / couverture par défaut</label>
+          <input type="color" id="book-color" value="#6366f1">
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="cancel-modal-btn" class="btn-secondary">Annuler</button>
+          <button type="submit" class="btn-primary">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script src="releases.js"></script>
+  <script src="header-fx.js"></script>
+  <script src="stats-fx.js"></script>
+</body>
+</html>
