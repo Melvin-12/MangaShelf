@@ -12,19 +12,26 @@
   <link rel="stylesheet" href="accueil.css">
 </head>
 <body class="landing">
-  <script>try{if(localStorage.getItem('mangashelf_theme')==='dark')document.body.classList.add('dark-mode')}catch(e){}</script>
+  <script>try{var s=localStorage.getItem('mangashelf_season');if(localStorage.getItem('mangashelf_theme')==='dark')document.body.classList.add('dark-mode');if(s==='noel'||(!s&&new Date().getMonth()===11))document.body.classList.add('noel')}catch(e){}</script>
 
-  <button id="theme-toggle" class="btn-secondary landing-theme" type="button">🌙 Thème</button>
+  <div class="landing-tools">
+    <button id="season-toggle" class="btn-secondary" type="button" aria-label="Changer d'ambiance (Sakura / Noël)">🎄 Noël</button>
+    <button id="theme-toggle" class="btn-secondary landing-theme" type="button" aria-label="Changer de thème">🌙 Thème</button>
+  </div>
 
   <span class="kj l" aria-hidden="true">漫画 ライトノベル</span>
   <span class="kj r" aria-hidden="true">読書記録</span>
 
   <main class="hero">
-    <svg class="hero-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <div class="hero-logo-wrap">
+        <svg class="hero-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
       <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
     </svg>
+      <span class="hat" aria-hidden="true"><i></i></span>
+    </div>
 
+    <p class="hero-greeting">🎄 Joyeuses fêtes !</p>
     <h1 class="hero-title">suivLecture</h1>
     <p class="hero-lead">Tes mangas, light novels et animes au même endroit : où tu en es, ce que tu en penses et ce qui sort bientôt.</p>
 
@@ -37,13 +44,45 @@
       <span class="cta-soon" aria-disabled="true">Prochain espace : bientôt</span>
     </div>
 
-    <ul class="hero-points">
-      <li>📚 Progression par tome</li>
-      <li>🖼️ Couverture qui change avec ta lecture</li>
-      <li>🔔 Prochaines sorties</li>
-      <li>⭐ Tes notes</li>
-    </ul>
+    <a class="scroll-cue" href="#apercu" aria-label="Voir la suite">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </a>
   </main>
+
+  <div class="landing-sections" id="apercu">
+    <section class="l-section">
+      <p class="l-kicker">Aperçu</p>
+      <h2 class="l-title">Ma bibliothèque en chiffres</h2>
+      <div class="l-stats" id="l-stats">
+        <div class="l-stat"><span class="l-num" data-k="series">0</span><span class="l-label">Séries suivies</span></div>
+        <div class="l-stat"><span class="l-num" data-k="read">0</span><span class="l-label" id="l-read-label">Unités lues / vues</span></div>
+        <div class="l-stat"><span class="l-num" data-k="percent" data-suffix="%">0%</span><span class="l-label">Progression globale</span></div>
+        <div class="l-stat"><span class="l-num" data-k="done">0</span><span class="l-label">Séries terminées</span></div>
+      </div>
+    </section>
+
+    <section class="l-section" id="l-resume-section">
+      <p class="l-kicker" id="l-resume-kicker">Reprendre</p>
+      <h2 class="l-title" id="l-resume-title">Là où tu t'es arrêté</h2>
+      <div class="l-resume" id="l-resume"></div>
+    </section>
+
+    <section class="l-section">
+      <p class="l-kicker">Fonctionnalités</p>
+      <h2 class="l-title">Tout pour suivre tes lectures</h2>
+      <div class="l-features">
+        <div class="l-feature"><span class="l-ico">📚</span><h3>Suivi tome par tome</h3><p>Avance avec + et −. Ta progression, tes dates et ton historique se mettent à jour tout seuls.</p></div>
+        <div class="l-feature"><span class="l-ico">🖼️</span><h3>Couvertures vivantes</h3><p>La couverture change avec le tome que tu lis, comme sur ton étagère.</p></div>
+        <div class="l-feature"><span class="l-ico">🔔</span><h3>Sorties en vue</h3><p>Nouveaux épisodes, suites et tomes à venir grâce à AniList.</p></div>
+        <div class="l-feature"><span class="l-ico">📝</span><h3>Fiches et carnet</h3><p>Résumé, genres, note, et tes propres impressions pour chaque œuvre.</p></div>
+      </div>
+    </section>
+
+    <footer class="l-footer">
+      <span>suivLecture</span>
+      <span>Tes données restent sur cet appareil. Infos fournies par AniList.</span>
+    </footer>
+  </div>
 
   <script src="fond.js"></script>
   <script src="accueil.js"></script>

@@ -9,9 +9,10 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📚%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="fond.css">
+  <link rel="stylesheet" href="detail.css">
 </head>
 <body>
-  <script>try{if(localStorage.getItem('mangashelf_theme')==='dark')document.body.classList.add('dark-mode')}catch(e){}</script>
+  <script>try{var s=localStorage.getItem('mangashelf_season');if(localStorage.getItem('mangashelf_theme')==='dark')document.body.classList.add('dark-mode');if(s==='noel'||(!s&&new Date().getMonth()===11))document.body.classList.add('noel')}catch(e){}</script>
   <noscript><p style="padding:1rem;text-align:center">suivLecture a besoin de JavaScript pour fonctionner.</p></noscript>
 
   <!-- En-tête -->
@@ -27,6 +28,7 @@
 
       <div class="header-actions">
         <button id="theme-toggle" class="btn-secondary" title="Changer de thème">🌓 Thème</button>
+        <button id="season-toggle" class="btn-secondary" type="button" title="Changer d'ambiance (Sakura / Noël)">🎄 Noël</button>
         <button id="export-btn" class="btn-secondary" title="Exporter en JSON">💾 Exporter</button>
         <label for="import-input" class="btn-secondary" title="Importer un fichier JSON">
           📂 Importer
@@ -104,6 +106,9 @@
       </div>
       <div id="releases-list"></div>
     </div>
+
+    <!-- Page de détail d'une œuvre (remplie par detail.js) -->
+    <div id="view-detail" class="hidden"></div>
   </main>
 
   <!-- Modale d'ajout / édition -->
@@ -209,6 +214,7 @@
   <script src="script.js"></script>
   <script src="sources.js"></script>
   <script src="releases.js"></script>
+  <script src="detail.js"></script>
   <script src="header-fx.js"></script>
   <script src="fond.js"></script>
   <script src="stats-fx.js"></script>

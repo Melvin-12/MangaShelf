@@ -89,6 +89,7 @@ function fillFromMedia(m) {
   document.getElementById('book-type').value = type;
   document.getElementById('book-total').value = total;
   document.getElementById('book-aid').value = m.id;
+  document.getElementById('book-aid').dataset.alts = JSON.stringify([m.title.english, m.title.romaji].filter(Boolean));
   if (author) document.getElementById('book-author').value = author;
   if (color) document.getElementById('book-color').value = color;
   if (cover) { imageUrlInput.value = cover; setImagePreview(cover); }
@@ -102,6 +103,29 @@ function fillFromMedia(m) {
   const note = known ? '' : `<br><small>Total inconnu (série en cours) : mis à ${total}, à ajuster. Il se mettra à jour tout seul à la prochaine synchro.</small>`;
   aidResults.innerHTML = `<p class="muted">✅ Lié à AniList. Rempli : ${filled.join(', ')}. Les sorties seront suivies.${note}</p>`;
   if (!author || !known || !cover) fillGaps(m);
+  if (type !== 'anime' && !known) fillVolumes(m);   // série en cours : on cherche le nombre de tomes sortis
+}
+
+// Nombre de tomes sortis, déduit des couvertures MangaDex / Google Books (ex : One Piece -> 114)
+async function fillVolumes(m) {
+  if (mediaType(m) === 'anime') return;
+  const aidField = document.getElementById('book-aid');
+  const stillHere = () => !modal.classList.contains('hidden') && aidField.value === String(m.id || '');
+  aidResults.insertAdjacentHTML('beforeend', '<p class="muted vol-search">🔎 Recherche du nombre de tomes sortis…</p>');
+  const vc = await fetchVolumeCovers(mediaTitle(m), { aid: m.id, alts: [m.title.romaji] });
+  if (!stillHere()) return;
+  const msg = aidResults.querySelector('.vol-search');
+  const n = latestVolume(vc);
+  const input = document.getElementById('book-total');
+  if (vc) pendingVc = vc;   // les couvertures par tome seront enregistrées avec l'œuvre
+  if (n > 0 && n >= (parseInt(input.value, 10) || 1)) {
+    input.value = n;
+    if (msg) msg.textContent = `✅ ${n} tomes sortis (via ${vc.src}), mis dans « tomes dans la collection ». Tu le mettras à jour à chaque nouveau tome.`;
+  } else if (n > 0) {
+    if (msg) msg.remove();
+  } else if (msg) {
+    msg.textContent = vc === undefined ? 'Nombre de tomes introuvable (réseau ?) : à renseigner à la main.' : 'Nombre de tomes introuvable : à renseigner à la main.';
+  }
 }
 
 // ---------- Sources de secours (sources.js) ----------
@@ -134,7 +158,9 @@ function fillFromAlt(item) {
   if (item.author) document.getElementById('book-author').value = item.author;
   if (item.cover) { imageUrlInput.value = item.cover; setImagePreview(item.cover); }
   updateFormLabels();
+  const _noTotal = !item.total && item.type !== 'anime';
   aidResults.innerHTML = `<p class="muted">✅ Rempli depuis ${item.source}. Cette œuvre n'est pas liée à AniList : pas de suivi automatique des sorties.${item.total ? '' : '<br><small>Total inconnu, à ajuster à la main.</small>'}</p>`;
+  if (_noTotal) fillVolumes({ id: '', type: 'MANGA', format: item.type === 'ln' ? 'NOVEL' : 'MANGA', title: { romaji: item.title } });
 }
 
 // Complète les infos manquantes d'un résultat AniList avec les sources de secours
@@ -175,7 +201,7 @@ async function refreshReleases() {
           .map(e => ({ id: e.node.id, type: e.node.type, format: e.node.format, status: e.node.status,
                        title: mediaTitle(e.node), cover: e.node.coverImage.large, date: e.node.startDate }))
       };
-      if (book.auto) {   // met à jour le total si la série est suivie automatiquement
+      if (book.auto && !book.locked) {   // met à jour le total si la série est suivie automatiquement
         const t = book.type === 'anime' ? (m.episodes || (m.nextAiringEpisode ? m.nextAiringEpisode.episode - 1 : 0)) : (m.volumes || 0);
         if (t >= 1) { book.total = t; book.read = Math.min(book.read, t); }
       }

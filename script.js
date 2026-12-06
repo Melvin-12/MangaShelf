@@ -122,6 +122,7 @@ function updateStats() {
 function render() {
   updateStats();
   if (typeof renderReleases === 'function') renderReleases();
+  if (typeof renderDetail === 'function') renderDetail();
 
   const query = normalizeTitle(searchInput.value);
   const typeVal = filterType.value;
@@ -173,6 +174,7 @@ function render() {
 
     const card = document.createElement('article');
     card.className = 'book-card';
+    card.dataset.id = book.id;
     card.innerHTML = `
       <div class="card-cover">
         ${coverVisual}
@@ -187,7 +189,7 @@ function render() {
 
       <div class="card-body">
         <div>
-          <h3 class="book-title">${escapeHTML(book.title)}</h3>
+          <h3 class="book-title"><a class="title-link" href="#oeuvre-${book.id}">${escapeHTML(book.title)}</a></h3>
           <p class="book-author">${book.author ? escapeHTML(book.author) : 'Auteur inconnu'}</p>
           <div class="stars">${stars}</div>
           ${typeof releaseChip === 'function' ? releaseChip(book) : ''}
@@ -214,11 +216,11 @@ function render() {
           </div>
 
           <div class="control-box">
-            <span class="control-label">${meta.total}</span>
+            <span class="control-label">${meta.total}${book.locked ? ' 🔒' : ''}</span>
             <div class="stepper">
-              <button onclick="changeTotal('${book.id}', -1)" aria-label="${meta.total} : moins">-</button>
+              <button onclick="changeTotal('${book.id}', -1)" ${book.locked ? 'disabled' : ''} aria-label="${meta.total} : moins">-</button>
               <span class="stepper-value">${book.total}</span>
-              <button onclick="changeTotal('${book.id}', 1)" aria-label="${meta.total} : plus">+</button>
+              <button onclick="changeTotal('${book.id}', 1)" ${book.locked ? 'disabled' : ''} aria-label="${meta.total} : plus">+</button>
             </div>
           </div>
         </div>
@@ -243,6 +245,13 @@ function render() {
     libraryGrid.appendChild(card);
   });
 }
+
+// Clic sur une carte (hors boutons) : ouvre la page de détail
+libraryGrid.addEventListener('click', (e) => {
+  if (e.target.closest('button, a, input, select')) return;
+  const card = e.target.closest('.book-card');
+  if (card && card.dataset.id) location.hash = 'oeuvre-' + card.dataset.id;
+});
 
 // Compression automatique d'image locale pour économiser le localStorage
 function compressImage(file, maxWidth = 600, quality = 0.8, maxHeight = 900) {
@@ -314,7 +323,14 @@ clearImageBtn.addEventListener('click', () => {
 window.changeRead = function(id, delta) {
   const book = books.find(b => b.id === id);
   if (!book) return;
+  const prev = book.read;
   book.read = Math.max(0, Math.min(book.total, book.read + delta));
+  if (book.read !== prev) {   // petit historique pour la page de détail
+    const now = Date.now();
+    if (!book.startedAt && book.read > 0) book.startedAt = now;
+    if (book.read >= book.total) book.finishedAt = now; else delete book.finishedAt;
+    book.log = [...(book.log || []).slice(-49), { t: now, r: book.read }];
+  }
   saveLibrary();
 };
 
@@ -322,6 +338,7 @@ window.changeRead = function(id, delta) {
 window.changeTotal = function(id, delta) {
   const book = books.find(b => b.id === id);
   if (!book) return;
+  if (book.locked) return;
   const newTotal = Math.max(1, book.total + delta);
   book.total = newTotal;
   if (book.read > newTotal) {
@@ -368,6 +385,8 @@ function closeModal() {
   updateFormLabels();
   document.getElementById('book-id').value = '';
   document.getElementById('book-aid').value = '';
+  delete document.getElementById('book-aid').dataset.alts;
+  document.getElementById('book-total').readOnly = false;
   document.getElementById('aid-results').innerHTML = '';
   setImagePreview('');
 }
@@ -383,6 +402,7 @@ window.openEditModal = function(id) {
   document.getElementById('book-type').value = book.type;
   document.getElementById('book-read').value = book.read;
   document.getElementById('book-total').value = book.total;
+  document.getElementById('book-total').readOnly = !!book.locked;   // série verrouillée
   document.getElementById('book-color').value = book.color;
   document.getElementById('book-volcovers').checked = book.vcOn !== false;
   document.getElementById('book-rating').value = book.rating || 0;
@@ -446,7 +466,7 @@ bookForm.addEventListener('submit', async (e) => {
   if (id) {
     const index = books.findIndex(b => b.id === id);
     if (index !== -1) {
-      books[index] = { ...books[index], title, author, type, read, total, color, image, rating, aid, nextDate, nextNote, auto: !!aid, vcOn };
+      books[index] = { ...books[index], title, author, type, read, total, color, image, rating, aid, nextDate, nextNote, auto: !!aid, vcOn, alts: formAlts().length ? formAlts() : books[index].alts };
     }
   } else {
     books.unshift({
@@ -463,7 +483,8 @@ bookForm.addEventListener('submit', async (e) => {
       nextDate,
       nextNote,
       auto: !!aid,
-      vcOn
+      vcOn,
+      alts: formAlts()
     });
   }
 
@@ -607,34 +628,57 @@ function coverFor(book) {
   return { url: book.image, vol: null };
 }
 
-// undefined = réseau indisponible (on réessaiera), null = introuvable, objet = trouvé
-async function fetchMangadexCovers(title) {
-  async function get(url) {
+// MangaDex peut bloquer les appels directs depuis un navigateur (CORS) :
+// on essaie en direct, puis via des relais publics. Le relais qui marche est mémorisé.
+const RELAYS = [
+  u => u,
+  u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u)
+];
+let relayIdx = 0;
+async function getJSONvia(url) {
+  for (let k = 0; k < RELAYS.length; k++) {
+    const i = (relayIdx + k) % RELAYS.length;
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const timer = setTimeout(() => ctrl.abort(), 9000);
     try {
-      const res = await fetch(url, { signal: ctrl.signal });
-      return res.ok ? await res.json() : null;
-    } catch (err) {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
+      const res = await fetch(RELAYS[i](url), { signal: ctrl.signal });
+      if (res.ok) { const json = await res.json(); relayIdx = i; return json; }
+    } catch (err) { /* on tente le relais suivant */ }
+    finally { clearTimeout(timer); }
   }
+  return null;
+}
 
-  const found = await get(`https://api.mangadex.org/manga?title=${encodeURIComponent(title)}&limit=5&order[relevance]=desc`);
-  if (!found) return undefined;
-  const key = normalizeTitle(title);
-  const names = (m) => [m.attributes.title, ...(m.attributes.altTitles || [])].flatMap(o => Object.values(o)).map(normalizeTitle);
-  const list = found.data || [];
-  const match = list.find(m => names(m).includes(key)) ||
-                list.find(m => names(m).some(n => n && (n.includes(key) || key.includes(n))));
-  if (!match) return null;
+// Clé de comparaison tolérante : sans accents, sans ponctuation
+const looseKey = (str) => normalizeTitle(str).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+// undefined = source injoignable (on réessaiera), null = introuvable, objet = trouvé
+// hints : { aid: identifiant AniList, alts: autres titres }
+async function fetchMangadexCovers(title, hints = {}) {
+  const queries = [...new Set([title, ...(hints.alts || [])].filter(Boolean).map(t => t.trim()))].slice(0, 3);
+  const rating = '&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic';
+  const aid = hints.aid ? String(hints.aid) : '';
+  let match = null, reachable = false;
+
+  for (const q of queries) {
+    const found = await getJSONvia(`https://api.mangadex.org/manga?title=${encodeURIComponent(q)}&limit=10${rating}&order[relevance]=desc`);
+    if (!found) continue;
+    reachable = true;
+    const key = looseKey(q);
+    const list = found.data || [];
+    const names = (m) => [m.attributes.title, ...(m.attributes.altTitles || [])].flatMap(o => Object.values(o)).map(looseKey);
+    match = (aid && list.find(m => m.attributes.links && String(m.attributes.links.al) === aid)) ||   // correspondance exacte AniList
+            list.find(m => names(m).includes(key)) ||
+            list.find(m => names(m).some(n => n && Math.min(n.length, key.length) >= 4 && (n.includes(key) || key.includes(n))));
+    if (match) break;
+  }
+  if (!match) return reachable ? null : undefined;
 
   const all = [];
   let offset = 0, total = 1;
-  while (offset < total && offset < 300) {
-    const page = await get(`https://api.mangadex.org/cover?manga[]=${match.id}&limit=100&offset=${offset}&order[volume]=asc`);
+  while (offset < total && offset < 400) {
+    const page = await getJSONvia(`https://api.mangadex.org/cover?manga[]=${match.id}&limit=100&offset=${offset}&order[volume]=asc`);
     if (!page) { if (!all.length) return undefined; break; }
     total = page.total || 0;
     (page.data || []).forEach(c => {
@@ -652,54 +696,73 @@ async function fetchMangadexCovers(title) {
   const best = Object.keys(count).sort((x, y) => count[y] - count[x] || (pref[x] ?? 9) - (pref[y] ?? 9))[0];
   const f = {};
   all.filter(c => c.loc === best).concat(all).forEach(c => { if (!f[c.n]) f[c.n] = c.file; });
-  return { id: match.id, f, src: 'MangaDex' };
+  return { id: match.id, f, src: 'MangaDex', last: parseInt(match.attributes.lastVolume, 10) || 0 };
 }
 
 // Secours : Google Books (un résultat par tome, le numéro est lu dans le titre)
-async function fetchGoogleCovers(title) {
-  const key = normalizeTitle(title);
+async function fetchGoogleCovers(title, hints = {}) {
+  const names = [...new Set([title, ...(hints.alts || [])].filter(Boolean))].slice(0, 2);
   const u = {};
   let failed = true;
-  for (const start of [0, 40]) {
-    const json = await fetchJSON(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent('intitle:' + title)}&maxResults=40&startIndex=${start}&printType=books`);
-    if (!json) break;
-    failed = false;
-    (json.items || []).forEach(it => {
-      const v = it.volumeInfo || {};
-      const full = `${v.title || ''} ${v.subtitle || ''}`;
-      if (!normalizeTitle(full).includes(key)) return;
-      const m = full.match(/(?:tome|vol(?:ume)?\.?|t\.)\s*0*(\d+)/i) || full.match(/(?:^|\s)0*(\d+)\s*$/);
-      const img = v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail);
-      if (m && img && !u[m[1]]) u[m[1]] = img.replace('http://', 'https://').replace('&edge=curl', '');
-    });
-    if (!json.items || json.items.length < 40) break;
+  for (const name of names) {
+    const key = looseKey(name);
+    for (const start of [0, 40, 80, 120]) {
+      const json = await fetchJSON(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent('intitle:' + name)}&maxResults=40&startIndex=${start}&printType=books`);
+      if (!json) break;
+      failed = false;
+      (json.items || []).forEach(it => {
+        const v = it.volumeInfo || {};
+        const full = `${v.title || ''} ${v.subtitle || ''}`;
+        if (!looseKey(full).includes(key)) return;
+        const m = full.match(/(?:tome|vol(?:ume)?\.?|t\.)\s*0*(\d+)/i) || full.match(/(?:^|\s)0*(\d+)\s*$/);
+        const img = v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail);
+        if (m && img && +m[1] <= 1500 && !u[m[1]]) u[m[1]] = img.replace('http://', 'https://').replace('&edge=curl', '');
+      });
+      if (!json.items || json.items.length < 40) break;
+    }
+    if (Object.keys(u).length >= 2) break;
   }
   if (failed) return undefined;
   return Object.keys(u).length >= 2 ? { u, src: 'Google Books' } : null;
 }
 
 // MangaDex d'abord, Google Books ensuite. undefined = aucune source joignable
-async function fetchVolumeCovers(title) {
-  const md = await fetchMangadexCovers(title);
+async function fetchVolumeCovers(title, hints = {}) {
+  const md = await fetchMangadexCovers(title, hints);
   if (md) return md;
-  const gb = await fetchGoogleCovers(title);
+  const gb = await fetchGoogleCovers(title, hints);
   if (gb) return gb;
   return md === undefined && gb === undefined ? undefined : null;
 }
 
-const VC_VERSION = 2;
+// Dernier tome connu d'après les couvertures (= nombre de tomes sortis)
+function latestVolume(vc) {
+  if (!vc) return 0;
+  const nums = Object.keys(vc.u || vc.f || {}).map(Number).filter(n => n > 0 && n <= 1500);
+  return Math.max(0, vc.last || 0, ...nums);
+}
+
+const VC_VERSION = 3;   // changer ce numéro force une nouvelle recherche pour toutes les œuvres
 function needsVolumeCovers(b) {
-  return b.type !== 'anime' && (b.vcV !== VC_VERSION || b.vcTitle !== b.title);
+  if (b.type === 'anime') return false;
+  if (b.vcV !== VC_VERSION || b.vcTitle !== b.title) return true;
+  return !b.vc && Date.now() - (b.vcAt || 0) > 3 * 86400000;   // nouvel essai tous les 3 jours si rien trouvé
 }
 
 async function ensureVolumeCovers(book) {
-  if (!book || !needsVolumeCovers(book)) return;
-  const vc = await fetchVolumeCovers(book.title);
-  if (vc === undefined) return;
+  if (!book || !needsVolumeCovers(book)) return true;
+  const vc = await fetchVolumeCovers(book.title, { aid: book.aid, alts: book.alts || (book.info && book.info.alts) || [] });
+  if (vc === undefined) return false;   // aucune source joignable
   book.vc = vc || book.vc || null;
   book.vcTitle = book.title;
   book.vcV = VC_VERSION;
+  book.vcAt = Date.now();
   saveLibrary();
+  return true;
+}
+
+function formAlts() {
+  try { return JSON.parse(document.getElementById('book-aid').dataset.alts || '[]'); } catch (e) { return []; }
 }
 
 // Bouton de la fenêtre d'édition : recherche forcée avec un retour visible
@@ -709,7 +772,7 @@ document.getElementById('vol-cover-btn').addEventListener('click', async () => {
   if (!title) { showCoverStatus('Saisis d’abord un titre.'); return; }
   if (document.getElementById('book-type').value === 'anime') { showCoverStatus('Les animes n’ont pas de tomes.'); return; }
   showCoverStatus('Recherche des couvertures par tome…');
-  const vc = await fetchVolumeCovers(title);
+  const vc = await fetchVolumeCovers(title, { aid: parseInt(document.getElementById('book-aid').value, 10) || null, alts: formAlts() });
   if (vc === undefined) {
     showCoverStatus('Aucune source joignable (réseau ou blocage du navigateur). Ouvre la console (F12) pour voir l’erreur.');
     return;
@@ -752,7 +815,7 @@ render();
 // Récupère en arrière-plan les couvertures par tome des œuvres qui n'en ont pas encore
 (async () => {
   for (const b of books.filter(needsVolumeCovers)) {
-    await ensureVolumeCovers(b);
+    if ((await ensureVolumeCovers(b)) === false) break;   // hors ligne : on arrête, retry au prochain chargement
     await sleep(700);
   }
 })();
