@@ -88,7 +88,7 @@ header {
 .brand svg {
   width: 40px;
   height: 40px;
-  padding: 9px;
+  padding: 5px;
   border-radius: 12px;
   color: #fff;
   background: linear-gradient(135deg, var(--acc1), var(--acc2));
@@ -682,7 +682,7 @@ header.scrolled {
 header.header-hidden { transform: translateY(-110%); }
 
 .brand svg, .brand h1 { transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.3s, width 0.3s, height 0.3s, font-size 0.3s, background-position 0.8s ease; }
-header.scrolled .brand svg { width: 34px; height: 34px; padding: 7px; }
+header.scrolled .brand svg { width: 34px; height: 34px; padding: 4px; }
 header.scrolled .brand h1 { font-size: 1.3rem; }
 
 /* barre de progression de lecture de la page */

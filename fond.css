@@ -20,16 +20,16 @@ body {
   background-image: none; background-color: var(--bg-body);
   --skyS1: #ffd9e7; --skyS2: #f7e8f6; --skyS3: #eef0f6;
   --skyN1: #b3d2f0; --skyN2: #d6e8f8; --skyN3: #eef4fb;
-  --sk-h1: #f1bfd8; --sk-h2: #ecaac9; --sk-h3: #e08fb5; --sk-cap: #ffffff; --sk-tree: #ffb3cf; --sk-tree2: #ffd6e5; --sk-trunk: #7b4a5f;
-  --nl-h1: #c3d8ee; --nl-h2: #dbe8f5; --nl-h3: #f9fcff; --nl-pine: #2c6a50; --nl-pine2: #3d8a68; --nl-trunk: #5a3d2b;
+  --sk-h1: #f1bfd8; --sk-h2: #ecaac9; --sk-h3: #e08fb5; --sk-cap: #ffffff; --sk-tree: #ffb3cf; --sk-tree2: #ffd6e5; --sk-tree3: #f48fb1; --sk-trunk: #7b4a5f;
+  --nl-h1: #c3d8ee; --nl-h2: #dbe8f5; --nl-h3: #f9fcff; --nl-pine: #2a6a52; --nl-pine2: #3f9170; --nl-trunk: #5a3d2b;
   --orbS: radial-gradient(circle, #fff 0 22%, rgba(255, 255, 255, 0.55) 42%, rgba(255, 226, 238, 0) 70%);
   --orbN: radial-gradient(circle, #fffef6 0 24%, rgba(255, 252, 235, 0.6) 44%, rgba(255, 252, 235, 0) 70%);
 }
 body.dark-mode {
   --skyS1: #2c1238; --skyS2: #181532; --skyS3: #0d0f1c;
   --skyN1: #08122a; --skyN2: #0f2247; --skyN3: #0b1226;
-  --sk-h1: #3a2054; --sk-h2: #2c1844; --sk-h3: #1f1032; --sk-cap: #e6d9f5; --sk-tree: #ff8fba; --sk-tree2: #ffc2d9; --sk-trunk: #130a1d;
-  --nl-h1: #14264d; --nl-h2: #1c3263; --nl-h3: #b9c9e6; --nl-pine: #0c3a34; --nl-pine2: #14544a; --nl-trunk: #2a1c12;
+  --sk-h1: #3a2054; --sk-h2: #2c1844; --sk-h3: #1f1032; --sk-cap: #e6d9f5; --sk-tree: #ff8fba; --sk-tree2: #ffc2d9; --sk-tree3: #d9548f; --sk-trunk: #130a1d;
+  --nl-h1: #14264d; --nl-h2: #1c3263; --nl-h3: #b9c9e6; --nl-pine: #11574a; --nl-pine2: #1f7d68; --nl-trunk: #2a1c12;
   --orbS: radial-gradient(circle, #ffeaf4 0 20%, rgba(255, 190, 225, 0.4) 40%, rgba(255, 190, 225, 0) 70%);
   --orbN: radial-gradient(circle, #fffbe8 0 22%, rgba(220, 235, 255, 0.45) 42%, rgba(220, 235, 255, 0) 70%);
 }
@@ -55,7 +55,7 @@ body.noel.dark-mode .fond-stars { opacity: 1; }
 .fond-stars i { position: absolute; border-radius: 50%; background: #fff; animation: twinkle 3.4s ease-in-out infinite; }
 @keyframes twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }
 
-.fond-hills { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 46vh; min-height: 260px; }
+.fond-hills { position: absolute; left: 0; bottom: 0; display: block; }
 .fond-hills .nl { opacity: 0; }
 body.noel .fond-hills .nl { opacity: 1; }
 body.noel .fond-hills .sk { opacity: 0; }

@@ -12,7 +12,7 @@
   const when = (ts) => ts ? new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const aDate = (d) => !d || !d.year ? '' : (d.month && d.day ? when(new Date(d.year, d.month - 1, d.day).getTime()) : String(d.year));
   const loading = new Set();
-  let currentId = null, currentTab = 'infos';
+  let currentId = null, currentTab = 'infos', diag = '';
 
   /* ---------- Infos depuis AniList (mises en cache dans l'œuvre) ---------- */
   const FIELDS = `id type siteUrl status format genres averageScore description(asHtml:false) startDate{year month day} endDate{year month day}
@@ -121,8 +121,9 @@
     const anime = b.type === 'anime';
     const n = latestVolume(b.vc);
     const nb = b.vc ? Object.keys(b.vc.u || b.vc.f).length : 0;
-    const vcStatus = b.vc ? `✅ ${nb} couvertures de tomes (via ${escapeHTML(b.vc.src)}), jusqu'au tome ${n}.`
-                   : b.vcV ? 'Aucune couverture par tome trouvée pour ce titre.' : 'Pas encore cherché.';
+    const vcStatus = (b.vc ? `✅ ${nb} couvertures de tomes (via ${escapeHTML(b.vc.src)}), jusqu'au tome ${n}.`
+                   : b.vcV ? 'Aucune couverture par tome trouvée pour ce titre.' : 'Pas encore cherché.') +
+                   (diag ? `<br><small>${escapeHTML(diag)}</small>` : '');
     const covers = anime
       ? '<div class="d-card"><h3>Couvertures par tome</h3><p class="muted">Les animes n\'ont pas de tomes.</p></div>'
       : `<div class="d-card">
@@ -134,6 +135,23 @@
             ${!b.locked && n > b.total ? `<button type="button" class="btn-secondary" data-act="use-latest">Utiliser ${n} comme nombre de tomes</button>` : ''}
           </div>
         </div>`;
+    const man = b.vcm || {};
+    const manual = anime ? '' : `<div class="d-card">
+          <h3>Couverture d'un tome (à la main)</h3>
+          <p class="d-status" style="margin:0 0 .7rem">Colle l'adresse d'une image, ou envoie un fichier. Elle s'affiche dès que tu as lu ce tome (jusqu'au suivant).</p>
+          <div class="d-row"><input type="number" id="vcm-n" class="d-input" min="1" placeholder="Tome" style="width:90px"><input type="url" id="vcm-url" class="d-input" placeholder="https://… adresse de l'image" style="flex:1;min-width:180px"></div>
+          <div class="d-actions"><button type="button" class="btn-secondary" data-act="vcm-add">Ajouter</button><label class="btn-secondary d-link" for="vcm-file" style="cursor:pointer">📁 Depuis l'appareil<input type="file" id="vcm-file" accept="image/*" hidden></label></div>
+          ${Object.keys(man).length ? `<div class="d-chips" style="margin-top:.8rem">${Object.keys(man).sort((x, y) => x - y).map(k => `<span class="chip">Tome ${k} <button type="button" class="d-x" data-act="vcm-del" data-n="${k}" aria-label="Retirer la couverture du tome ${k}">✕</button></span>`).join('')}</div>` : ''}
+        </div>`;
+    const paused = Object.entries(cool).filter(([, t]) => t > Date.now()).map(([h, t]) => `${h} (${Math.ceil((t - Date.now()) / 60000)} min)`);
+    const sources = anime ? '' : `<div class="d-card wide">
+          <h3>Sources de couvertures (avancé)</h3>
+          <p class="d-status" style="margin:0 0 .7rem">MangaDex interdit aux navigateurs de l'appeler directement : sans relais, il est ignoré. Le fichier <code>relais-mangadex.js</code> explique comment en créer un gratuitement. Une clé Google Books (gratuite) évite les erreurs « trop de requêtes ».</p>
+          <div class="d-row"><label for="src-relay">Relais MangaDex</label><input type="url" id="src-relay" class="d-input" value="${escapeHTML(getCfg(RELAY_KEY))}" placeholder="https://xxx.workers.dev" style="flex:1;min-width:200px"></div>
+          <div class="d-row" style="margin-top:.6rem"><label for="src-gb">Clé Google Books</label><input type="text" id="src-gb" class="d-input" value="${escapeHTML(getCfg(GB_KEY))}" placeholder="facultatif" style="flex:1;min-width:200px"></div>
+          <p class="d-status">${paused.length ? '⏸️ Sources en pause : ' + escapeHTML(paused.join(', ')) : 'Aucune source en pause.'}</p>
+          <div class="d-actions"><button type="button" class="btn-secondary" data-act="save-src">Enregistrer</button>${paused.length ? '<button type="button" class="btn-secondary" data-act="reset-cool">Lever les pauses</button>' : ''}</div>
+        </div>`;
     return `<div class="d-grid">
       <div class="d-card">
         <h3>Nombre de ${anime ? 'épisodes' : 'tomes'}</h3>
@@ -141,6 +159,8 @@
         <p class="d-status">Actuellement : ${b.total} ${anime ? 'épisodes' : 'tomes'}.</p>
       </div>
       ${covers}
+      ${manual}
+      ${sources}
       <div class="d-card">
         <h3>Progression</h3>
         <div class="d-actions" style="margin-top:0">
@@ -280,21 +300,44 @@
       b.aid = b.info.id; b.auto = true; saveLibrary();
       if (typeof refreshReleases === 'function') refreshReleases();
     }
+    else if (act === 'vcm-add') {
+      const n = parseInt(document.getElementById('vcm-n').value, 10), url = document.getElementById('vcm-url').value.trim();
+      if (!(n >= 1)) { alert('Indique le numéro du tome.'); return; }
+      if (!/^https?:\/\//i.test(url)) { alert("Colle une adresse d'image qui commence par http:// ou https://"); return; }
+      b.vcm = { ...(b.vcm || {}), [n]: url }; saveLibrary();
+    }
+    else if (act === 'vcm-del') { if (b.vcm) { delete b.vcm[btn.dataset.n]; saveLibrary(); } }
+    else if (act === 'save-src') {
+      try { store.setItem(RELAY_KEY, document.getElementById('src-relay').value.trim()); store.setItem(GB_KEY, document.getElementById('src-gb').value.trim()); } catch (err) {}
+      resetCool(); diag = ''; renderDetail(true);
+    }
+    else if (act === 'reset-cool') { resetCool(); renderDetail(true); }
     else if (act === 'search-vc') {
       const st = document.getElementById('vc-status');
       btn.disabled = true;
       st.textContent = 'Recherche en cours (quelques secondes)…';
       const vc = await fetchVolumeCovers(b.title, { aid: b.aid, alts: b.alts || (b.info && b.info.alts) || [] });
       btn.disabled = false;
-      if (vc === undefined) { st.textContent = '❌ Aucune source joignable (réseau, ou MangaDex bloque le navigateur). Réessaie plus tard.'; return; }
+      diag = volLog.join(' | ');
+      if (vc === undefined) { st.innerHTML = '❌ Aucune source joignable.<br><small>' + escapeHTML(diag) + '</small>'; return; }
       const cur = findBook(b.id);
       if (cur) { cur.vc = vc || cur.vc || null; cur.vcTitle = cur.title; cur.vcV = VC_VERSION; cur.vcAt = Date.now(); saveLibrary(); }
     }
   });
 
-  view.addEventListener('change', (e) => {
+  view.addEventListener('change', async (e) => {
     const b = currentId && findBook(currentId);
     if (!b) return;
+    if (e.target.id === 'vcm-file') {   // couverture d'un tome envoyée depuis l'appareil
+      const n = parseInt(document.getElementById('vcm-n').value, 10), file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      if (!(n >= 1)) { alert("Indique d'abord le numéro du tome."); return; }
+      const data = await compressImage(file);
+      if (!data) { alert('Image illisible.'); return; }
+      b.vcm = { ...(b.vcm || {}), [n]: data }; saveLibrary();
+      return;
+    }
     if (e.target.id === 'opt-lock') { b.locked = e.target.checked; saveLibrary(); }
     else if (e.target.id === 'opt-vc') { b.vcOn = e.target.checked; saveLibrary(); }
     else if (e.target.id === 'opt-color') { b.color = e.target.value; saveLibrary(); }

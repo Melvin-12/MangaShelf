@@ -15,13 +15,10 @@ body.landing.dark-mode:not(.noel) { --t1: #8b82ff; --t2: #c28bff; --t3: #ff7ac8;
 body.leaving .hero { opacity: 0; transform: scale(1.04); filter: blur(6px); }
 
 .hero-logo {
-  width: 92px; height: 92px; padding: 22px; border-radius: 26px; color: #fff;
+  width: 92px; height: 92px; padding: 14px; border-radius: 26px; color: #fff;
   background: linear-gradient(135deg, var(--acc1), var(--acc2));
   box-shadow: 0 18px 40px -14px color-mix(in srgb, var(--acc1) 85%, transparent);
-  animation: logo-in 0.8s cubic-bezier(0.3, 1.5, 0.5, 1) both;
-  transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
-.hero-logo:hover { transform: rotate(-10deg) scale(1.1); }
 
 .hero-title {
   display: flex; justify-content: center;
@@ -31,8 +28,8 @@ body.leaving .hero { opacity: 0; transform: scale(1.04); filter: blur(6px); }
 .hero-title span {
   display: inline-block;
   background: linear-gradient(90deg, var(--t1), var(--t2), var(--t3));
-  background-size: 6.4em 100%;
-  background-position: calc(var(--i) * -0.58em) 0;
+  background-size: 4.6em 100%;
+  background-position: calc(var(--i) * -0.62em) 0;
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   animation: letter-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) calc(0.25s + var(--i) * 0.06s) both;
 }
@@ -138,15 +135,15 @@ body.leaving .hero { opacity: 0; transform: scale(1.04); filter: blur(6px); }
 .l-footer span:first-child { font-family: var(--font-display); font-weight: 700; color: var(--text-main); }
 
 /* logo : halo + bonnet de Père Noël (mode Noël) */
-.hero-logo-wrap { position: relative; display: grid; place-items: center; }
+.hero-logo-wrap { position: relative; display: grid; place-items: center; animation: logo-in 0.8s cubic-bezier(0.3, 1.5, 0.5, 1) both; transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.hero-logo-wrap:hover { transform: rotate(-8deg) scale(1.08); }   /* logo et bonnet tournent ensemble */
 .hero-logo-wrap::before { content: ""; position: absolute; inset: -34px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--acc2) 38%, transparent), transparent 66%); animation: halo 3.8s ease-in-out infinite; }
 @keyframes halo { 0%, 100% { opacity: 0.55; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.08); } }
 .hero-logo { position: relative; }
-.hat { display: none; position: absolute; top: -28px; left: -16px; width: 66px; height: 50px; transform: rotate(-17deg); z-index: 2; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.25)); animation: logo-in 0.8s cubic-bezier(0.3, 1.5, 0.5, 1) 0.4s both; }
+.hat { display: none; position: absolute; left: 50%; top: -47px; width: 80px; z-index: 2; transform: translateX(-50%) rotate(-9deg); transform-origin: 50% 85%; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.28)); pointer-events: none; }
 body.noel .hat { display: block; }
-.hat::before { content: ""; position: absolute; inset: 0 2px 11px 2px; background: #d62839; clip-path: polygon(4% 100%, 96% 100%, 80% 38%, 64% 12%, 46% 22%, 22% 64%); }
-.hat::after { content: ""; position: absolute; left: -3px; right: -3px; bottom: 0; height: 15px; border-radius: 9px; background: #fff; }
-.hat i { position: absolute; top: 2px; left: 56%; width: 17px; height: 17px; border-radius: 50%; background: #fff; z-index: 1; }
 .hero-greeting { display: none; font-weight: 700; color: var(--acc1); letter-spacing: 0.02em; }
 body.noel .hero-greeting { display: block; animation: rise 0.7s ease 0.5s both; }
 .l-stat, .l-feature, .resume-card, .scroll-cue { background-color: color-mix(in srgb, var(--bg-card) 82%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.25); backdrop-filter: blur(12px) saturate(1.25); }
+
+.hero-jp { margin-top: -0.7rem; font-family: "Noto Serif JP", "Yu Mincho", "Hiragino Mincho ProN", serif; font-size: 1.05rem; letter-spacing: 0.7em; padding-left: 0.7em; color: var(--text-muted); animation: rise 0.7s ease 0.95s both; }

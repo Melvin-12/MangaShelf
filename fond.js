@@ -11,48 +11,69 @@
   const rng = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
   /* ---------- Décor (SVG) ---------- */
-  function tree(cx, by, k, rand) {   // cerisier en fleurs : tronc + canopée de bouquets
-    let g = `<path d="M${cx} ${by} C ${cx - 8 * k} ${by - 60 * k} ${cx + 12 * k} ${by - 100 * k} ${cx} ${by - 150 * k}" stroke="var(--sk-trunk)" stroke-width="${9 * k}" fill="none" stroke-linecap="round"/>`;
-    g += `<path d="M${cx} ${by - 110 * k} q ${-50 * k} ${-24 * k} ${-78 * k} ${-26 * k} M${cx} ${by - 120 * k} q ${46 * k} ${-26 * k} ${80 * k} ${-24 * k}" stroke="var(--sk-trunk)" stroke-width="${4.5 * k}" fill="none" stroke-linecap="round"/>`;
-    for (let i = 0; i < 26; i++) {
-      const a = rand() * 6.283, r = Math.pow(rand(), 0.7) * 92 * k;
-      g += `<circle cx="${(cx + Math.cos(a) * r * 1.35).toFixed(1)}" cy="${(by - 150 * k + Math.sin(a) * r * 0.78 - 14 * k).toFixed(1)}" r="${((16 + rand() * 24) * k).toFixed(1)}" fill="var(${rand() > 0.5 ? '--sk-tree' : '--sk-tree2'})" opacity="${(0.82 + rand() * 0.16).toFixed(2)}"/>`;
+  // Cerisier : tronc et branches générés de façon récursive, bouquets de fleurs au bout des rameaux
+  function sakura(cx, by, k, rand) {
+    const wood = [], bloom = [];
+    const blob = (x, y, s, n) => {
+      for (let i = 0; i < n; i++) {
+        const a = rand() * 6.283, r = Math.sqrt(rand()) * s;
+        bloom.push(`<circle cx="${(x + Math.cos(a) * r).toFixed(1)}" cy="${(y + Math.sin(a) * r * 0.85).toFixed(1)}" r="${(s * (0.38 + rand() * 0.42)).toFixed(1)}" fill="var(--sk-tree${['', '2', '3'][(rand() * 3) | 0]})" opacity="${(0.78 + rand() * 0.2).toFixed(2)}"/>`);
+      }
+    };
+    const seg = (x, y, a, len, w, d) => {
+      const a2 = a + (rand() - 0.5) * 0.45;
+      const x2 = x + Math.sin(a2) * len, y2 = y - Math.cos(a2) * len;
+      const qx = x + Math.sin(a) * len * 0.55 + (rand() - 0.5) * len * 0.3, qy = y - Math.cos(a) * len * 0.55;
+      wood.push(`<path d="M${x.toFixed(1)} ${y.toFixed(1)} Q${qx.toFixed(1)} ${qy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" stroke-width="${w.toFixed(1)}"/>`);
+      if (d <= 2 && rand() > 0.35) blob((x + x2) / 2, (y + y2) / 2, 10 * k, 4);   // fleurs le long des rameaux
+      if (d === 0) { blob(x2, y2, 19 * k, 9); return; }                            // bouquet au bout
+      const n = d > 2 ? 2 : (rand() > 0.4 ? 3 : 2);
+      for (let i = 0; i < n; i++) {
+        const spread = (i - (n - 1) / 2) * (0.55 + rand() * 0.35) + (rand() - 0.5) * 0.3;
+        seg(x2, y2, a * 0.35 + spread, len * (0.66 + rand() * 0.14), w * 0.64, d - 1);
+      }
+    };
+    seg(cx, by, (rand() - 0.5) * 0.12, 74 * k, 14 * k, 4);
+    return `<ellipse cx="${cx}" cy="${(by - 165 * k).toFixed(1)}" rx="${(125 * k).toFixed(0)}" ry="${(85 * k).toFixed(0)}" fill="url(#skMist)"/>` +
+      `<g stroke="var(--sk-trunk)" fill="none" stroke-linecap="round" stroke-linejoin="round">${wood.join('')}</g>` + bloom.join('');
+  }
+
+  // Sapin : étages de branches retombantes, ombre côté droit, neige posée sur chaque étage
+  function pine(cx, by, h, rand) {
+    const tiers = 6 + ((rand() * 2) | 0), step = (h * 0.82) / tiers, tw = h * 0.25;
+    const P = (pts) => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+    let g = `<rect x="${(cx - h * 0.025).toFixed(1)}" y="${(by - h * 0.14).toFixed(1)}" width="${(h * 0.05).toFixed(1)}" height="${(h * 0.16).toFixed(1)}" fill="var(--nl-trunk)"/>`;
+    for (let j = 0; j < tiers; j++) {
+      const yb = by - h * 0.1 - j * step, yt = Math.max(by - h, yb - step * 2.3);
+      const hw = tw * (1 - 0.86 * (j / tiers)) * (0.94 + rand() * 0.12);
+      const nt = 5 + ((rand() * 2) | 0), th = Math.max(2, h * 0.025), bottom = [];
+      for (let m = 0; m <= nt; m++) {   // bord inférieur dentelé
+        bottom.push([cx + hw - (2 * hw * m) / nt, yb + (m % 2 ? -th * 0.4 : th * (0.7 + rand() * 0.5))]);
+      }
+      g += `<polygon points="${P([[cx, yt], ...bottom])}" fill="var(--nl-pine)"/>`;
+      g += `<polygon points="${P([[cx, yt], ...bottom.filter(([x]) => x >= cx - 0.01), [cx, yb]])}" fill="var(--nl-pine2)" opacity="0.6"/>`;
+      const ym = yt + (yb - yt) * 0.64, sc = h * 0.032;
+      g += `<polygon points="${P([[cx, yt], [cx + hw * 0.66, ym], [cx + hw * 0.46, ym + sc], [cx + hw * 0.28, ym - sc * 0.1], [cx, ym + sc * 1.3], [cx - hw * 0.28, ym - sc * 0.1], [cx - hw * 0.46, ym + sc], [cx - hw * 0.66, ym]])}" fill="#fff" opacity="0.93"/>`;
     }
     return g;
   }
-  function pine(cx, by, h) {   // sapin enneigé
-    let g = `<rect x="${cx - h * 0.03}" y="${by - h * 0.14}" width="${h * 0.06}" height="${h * 0.16}" fill="var(--nl-trunk)"/>`;
-    for (let i = 0; i < 4; i++) {
-      const yb = by - h * 0.1 - i * h * 0.2, yt = yb - h * 0.36, hw = h * 0.21 * (1 - i * 0.2);
-      g += `<polygon points="${cx - hw},${yb} ${cx},${yt} ${cx + hw},${yb}" fill="var(${i % 2 ? '--nl-pine2' : '--nl-pine'})"/>`;
-      const m = yt + (yb - yt) * 0.5;
-      g += `<polygon points="${cx},${yt} ${cx - hw * 0.5},${m} ${cx - hw * 0.15},${m - 4} ${cx},${m + 5} ${cx + hw * 0.15},${m - 4} ${cx + hw * 0.5},${m}" fill="#fff" opacity="0.92"/>`;
-    }
-    return g;
+  const SK_DEFS = "<defs><radialGradient id=\"skMist\"><stop offset=\"0\" style=\"stop-color:var(--sk-tree)\" stop-opacity=\".45\"/><stop offset=\"1\" style=\"stop-color:var(--sk-tree)\" stop-opacity=\"0\"/></radialGradient></defs>";
+  const f2 = (n) => n.toFixed(1);
+
+  function ridge(W, H, base, amp, wl, rand) {   // ligne de collines : somme de sinus, longueur d'onde en pixels
+    const p1 = rand() * 6.28, p2 = rand() * 6.28, p3 = rand() * 6.28;
+    const ys = (x) => base + amp * (Math.sin(x / wl + p1) * 0.6 + Math.sin(x / (wl * 0.47) + p2) * 0.3 + Math.sin(x / (wl * 0.21) + p3) * 0.1);
+    let d = `M-20 ${H + 10}`;
+    for (let x = -20; x <= W + 20; x += 12) d += ` L${x} ${f2(ys(x))}`;
+    return { d: d + ` L${W + 20} ${H + 10}Z`, y: ys };
   }
-  const rand = rng(20261206);
-  const HILLS = {
-    far: 'M0 420 L0 318 C 120 300 230 306 340 288 S 560 262 660 252 L 692 241 Q 792 212 812 152 Q 830 124 848 152 Q 868 212 968 241 L 1000 252 C 1100 262 1240 292 1340 284 C 1390 280 1420 286 1440 290 L1440 420Z',
-    cap: 'M 805 172 Q 812 152 818 140 Q 830 124 842 140 Q 848 152 855 172 Q 846 162 840 176 Q 830 160 822 176 Q 814 162 805 172 Z',
-    mid: 'M0 420 L0 338 C 180 300 330 340 520 318 S 860 292 1040 326 S 1330 312 1440 332 L1440 420Z',
-    near: 'M0 420 L0 372 C 200 346 380 384 600 364 S 980 342 1200 368 S 1380 360 1440 356 L1440 420Z'
-  };
-  const hills = `<svg class="fond-hills" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <g class="sk">
-      <path d="${HILLS.far}" fill="var(--sk-h1)" opacity=".8"/><path d="${HILLS.cap}" fill="var(--sk-cap)" opacity=".9"/>
-      <path d="${HILLS.mid}" fill="var(--sk-h2)" opacity=".85"/>
-      ${tree(590, 336, 0.5, rand)}
-      ${tree(230, 392, 1, rand)}${tree(1210, 388, 1.1, rand)}
-      <path d="${HILLS.near}" fill="var(--sk-h3)" opacity=".9"/>
-    </g>
-    <g class="nl">
-      <path d="${HILLS.far}" fill="var(--nl-h1)" opacity=".85"/>
-      <path d="${HILLS.mid}" fill="var(--nl-h2)" opacity=".9"/>
-      ${pine(430, 334, 70)}${pine(480, 338, 90)}${pine(990, 336, 80)}${pine(1045, 332, 62)}${pine(640, 330, 54)}
-      ${pine(160, 396, 250)}${pine(270, 394, 190)}${pine(1220, 392, 270)}${pine(1330, 396, 200)}
-      <path d="${HILLS.near}" fill="var(--nl-h3)" opacity=".95"/>
-    </g>
-  </svg>`;
+  function fuji(cx, by, ph) {
+    const hb = ph * 2.1, X = (k) => f2(cx + hb * k), Y = (k) => f2(by - ph * k);
+    return {
+      body: `M${X(-1)} ${f2(by)} Q${X(-0.5)} ${Y(0.14)} ${X(-0.14)} ${Y(0.8)} Q${X(-0.05)} ${Y(1)} ${f2(cx)} ${Y(1)} Q${X(0.05)} ${Y(1)} ${X(0.14)} ${Y(0.8)} Q${X(0.5)} ${Y(0.14)} ${X(1)} ${f2(by)}Z`,
+      cap: `M${X(-0.17)} ${Y(0.72)} L${X(-0.14)} ${Y(0.8)} Q${X(-0.05)} ${Y(1)} ${f2(cx)} ${Y(1)} Q${X(0.05)} ${Y(1)} ${X(0.14)} ${Y(0.8)} L${X(0.17)} ${Y(0.72)} L${X(0.1)} ${Y(0.66)} L${X(0.05)} ${Y(0.74)} L${f2(cx)} ${Y(0.65)} L${X(-0.05)} ${Y(0.74)} L${X(-0.1)} ${Y(0.66)}Z`
+    };
+  }
   const stars = Array.from({ length: 70 }, () => {
     const s = (Math.random() * 2 + 1).toFixed(1);
     return `<i style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 100).toFixed(1)}%;width:${s}px;height:${s}px;animation-delay:${(Math.random() * 3.4).toFixed(2)}s"></i>`;
@@ -61,8 +82,37 @@
   const root = document.createElement('div');
   root.className = 'fond';
   root.setAttribute('aria-hidden', 'true');
-  root.innerHTML = `<div class="fond-sky sk"></div><div class="fond-sky nl"></div><div class="fond-stars">${stars}</div><i class="fond-orb sk"></i><i class="fond-orb nl"></i>${hills}<canvas></canvas>`;
+  root.innerHTML = `<div class="fond-sky sk"></div><div class="fond-sky nl"></div><div class="fond-stars">${stars}</div><i class="fond-orb sk"></i><i class="fond-orb nl"></i><svg class="fond-hills" aria-hidden="true"></svg><canvas></canvas>`;
   body.prepend(root);
+
+  // Le décor est dessiné aux dimensions exactes de la fenêtre : rien n'est étiré ni rogné, quelle que soit la taille de l'écran.
+  let sceneKey = '';
+  function buildScene() {
+    const W = innerWidth, H = Math.round(Math.max(300, Math.min(580, innerHeight * 0.5)));
+    if (W + 'x' + H === sceneKey) return;
+    sceneKey = W + 'x' + H;
+    const rand = rng(20261206), sc = H / 420;
+    const far = ridge(W, H, H * 0.58, H * 0.07, 340, rand), mid = ridge(W, H, H * 0.73, H * 0.06, 260, rand), near = ridge(W, H, H * 0.89, H * 0.04, 200, rand);
+    const fx = W * 0.7, mtn = fuji(fx, far.y(fx) + 10, H * 0.3);
+    const spots = (n, jit) => Array.from({ length: n }, (_, i) => W * ((i + 0.5 + (rand() - 0.5) * jit) / n));
+    const big = spots(Math.min(5, Math.max(2, Math.round(W / 600))), 0.4);
+    const small = spots(Math.min(5, Math.max(2, Math.round(W / 420))), 0.6);
+    const kBig = Math.min(1.3 * sc, W / 700), kSmall = Math.min(0.6 * sc, W / 1200);
+
+    let skTrees = small.map((x) => sakura(x, mid.y(x) + 8, kSmall * (0.8 + rand() * 0.4), rand)).join('');
+    skTrees += big.map((x) => sakura(x, near.y(x) + 24 * sc, kBig * (0.85 + rand() * 0.3), rand)).join('');
+
+    let nlTrees = Array.from({ length: Math.round(W / 105) }, () => { const x = rand() * W; return pine(x, mid.y(x) + 4, H * (0.14 + rand() * 0.1), rand); }).join('');
+    nlTrees += big.map((x) => [-1, 0, 1].map((o) => pine(x + o * H * 0.17 + (rand() - 0.5) * 16, near.y(x) + 26 * sc, H * (o ? 0.44 + rand() * 0.12 : 0.6 + rand() * 0.08), rand)).join('')).join('');
+
+    const svg = root.querySelector('.fond-hills');
+    svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = SK_DEFS +
+      `<g class="sk"><path d="${mtn.body}" fill="var(--sk-h1)"/><path d="${mtn.cap}" fill="var(--sk-cap)" opacity=".9"/><path d="${far.d}" fill="var(--sk-h1)"/><path d="${mid.d}" fill="var(--sk-h2)"/>${skTrees}<path d="${near.d}" fill="var(--sk-h3)"/></g>` +
+      `<g class="nl"><path d="${mtn.body}" fill="var(--nl-h1)"/><path d="${mtn.cap}" fill="#fff" opacity=".85"/><path d="${far.d}" fill="var(--nl-h1)"/><path d="${mid.d}" fill="var(--nl-h2)"/>${nlTrees}<path d="${near.d}" fill="var(--nl-h3)"/></g>`;
+  }
+  buildScene();
+
 
   /* ---------- Guirlande lumineuse ---------- */
   const garland = document.createElement('div');
@@ -210,7 +260,7 @@
   });
 
   let rt;
-  addEventListener('resize', () => { resize(); clearTimeout(rt); rt = setTimeout(buildGarland, 150); });
+  addEventListener('resize', () => { resize(); clearTimeout(rt); rt = setTimeout(() => { buildGarland(); buildScene(); }, 150); });
   addEventListener('load', applySeason);   // les éléments ajoutés par d'autres scripts (kanji) existent alors
   applySeason(); buildGarland(); resize();
   if (!reduce) {
