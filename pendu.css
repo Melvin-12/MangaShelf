@@ -1,0 +1,226 @@
+/* ===== Pendu — l'habillage commun (.game-section, scores…) est dans jeux.css ===== */
+
+.game-body {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  gap: 1.8rem;
+  align-items: start;
+}
+
+/* ---- Potence + vies ---- */
+.hangman-visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem 1rem 1.1rem;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--a1) 16%, transparent), transparent 70%),
+    var(--bg-soft);
+}
+
+/* trame de manga en fond */
+.hangman-visual::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.07;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--text-main) 1px, transparent 1.6px);
+  background-size: 13px 13px;
+}
+
+.hangman-svg { position: relative; width: 100%; height: auto; }
+
+.hm-gallows {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text-main) 50%, transparent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hm-part {
+  fill: none;
+  stroke: url(#hm-grad);
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0;
+  transform: scale(0.55);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity 0.2s ease, transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.hm-part.visible { opacity: 1; transform: none; }
+
+.hm-part.hm-face { stroke: var(--text-main); stroke-width: 2.5; }
+
+.hm-lives { position: relative; display: flex; flex-direction: column; gap: 0.45rem; }
+.lives-header { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700; }
+
+.hm-hearts { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+
+.hm-heart {
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--danger);
+  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.25s, filter 0.25s;
+}
+
+.hm-heart.lost { opacity: 0.2; filter: grayscale(1); transform: scale(0.7); }
+
+.shake { animation: hm-shake 0.45s ease; }
+
+@keyframes hm-shake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-6px); }
+  40%, 60% { transform: translateX(6px); }
+}
+
+/* ---- Zone de jeu ---- */
+.hangman-play { display: flex; flex-direction: column; gap: 1.2rem; min-width: 0; }
+
+.hm-meta { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; min-height: 1.9rem; }
+.hm-hint { font-size: 0.92rem; color: var(--text-muted); }
+
+.hm-badge {
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fff;
+}
+.hm-badge.manga { background-color: var(--manga-badge, #2f6df6); }
+.hm-badge.ln { background-color: var(--ln-badge, #8a4ae8); }
+.hm-badge.anime { background-color: var(--anime-badge, #e8590c); }
+
+/* ---- Le mot ---- */
+.hm-word { display: flex; flex-wrap: wrap; gap: 0.8rem 1.5rem; padding: 0.2rem 0; }
+.hm-word-group { display: flex; gap: 0.35rem; }
+
+.hm-letter {
+  width: 2.6rem;
+  height: 3.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-main);
+  background-color: var(--bg-soft);
+  border: 1px solid var(--border-color);
+  border-bottom: 3px solid var(--border-color);
+  border-radius: 11px;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.hm-letter.hidden-letter { color: transparent; border-bottom-color: var(--primary); }
+
+/* lettre trouvée */
+.hm-letter:not(.hidden-letter):not(.fixed):not(.missed) {
+  color: var(--primary);
+  background-color: var(--primary-soft);
+  border-color: transparent;
+  border-bottom-color: var(--primary);
+}
+
+.hm-letter.fixed {
+  width: 1.3rem;
+  color: var(--text-muted);
+  background: none;
+  border-color: transparent;
+}
+
+.hm-letter.missed {
+  color: var(--danger);
+  background-color: color-mix(in srgb, var(--danger) 12%, transparent);
+  border-color: transparent;
+  border-bottom-color: var(--danger);
+}
+
+.hm-letter.found { animation: hm-pop 0.32s cubic-bezier(0.3, 1.6, 0.5, 1); }
+
+/* victoire : les lettres ondulent l'une après l'autre */
+.hm-word.won .hm-letter:not(.fixed) {
+  animation: hm-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  animation-delay: calc(var(--k, 0) * 45ms);
+}
+
+@keyframes hm-pop {
+  0% { transform: translateY(8px) scale(0.85); opacity: 0.3; }
+  100% { transform: none; opacity: 1; }
+}
+
+/* ---- Clavier ---- */
+.hm-keyboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 0.45rem;
+  max-width: 580px;
+}
+
+.hm-key {
+  height: 46px;
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-main);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-bottom-width: 3px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: transform 0.12s, background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.hm-key:hover:not(:disabled) { transform: translateY(-3px); color: var(--primary); border-color: var(--primary); }
+.hm-key:active:not(:disabled) { transform: translateY(1px); }
+.hm-key:disabled { cursor: default; }
+
+.hm-key.correct {
+  color: #fff;
+  border-color: #0b7a58;
+  background: linear-gradient(135deg, var(--success), #0e8a63);
+}
+
+.hm-key.wrong {
+  color: var(--text-muted);
+  background-color: var(--bg-soft);
+  border-bottom-width: 1px;
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.hm-key:focus-visible, .hm-actions button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* ---- Message + actions ---- */
+.hm-message { min-height: 1.6rem; font-size: 1.05rem; font-weight: 700; }
+.hm-message.win { color: var(--success); }
+.hm-message.lose { color: var(--danger); }
+
+.hm-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.hm-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (max-width: 720px) {
+  .game-body { grid-template-columns: 1fr; }
+  .hangman-visual { flex-direction: row; align-items: center; gap: 1rem; padding: 0.8rem 1rem; }
+  .hangman-svg { flex: none; width: 118px; }
+  .hm-lives { flex: 1; }
+  .hm-hearts { gap: 0.15rem; }
+  .hm-heart { font-size: 1.05rem; }
+  .hm-letter { width: 1.95rem; height: 2.55rem; font-size: 1.2rem; border-radius: 9px; }
+  .hm-word { gap: 0.6rem 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-letter.found, .hm-word.won .hm-letter, .shake { animation: none; }
+  .hm-part, .hm-heart, .hm-key { transition: none; }
+}

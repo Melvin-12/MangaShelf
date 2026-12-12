@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hondana — Jeux</title>
+  <meta name="description" content="Des mini-jeux tirés de ta bibliothèque de manga, light novels et animes.">
+  <meta name="theme-color" content="#4b3fe0">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="fond.css">
+  <link rel="stylesheet" href="pendu.css">
+  <link rel="stylesheet" href="jeux.css">
+  <link rel="stylesheet" href="ninja.css">
+</head>
+<body class="games-page">
+  <script>try{var s=localStorage.getItem('mangashelf_season');if(localStorage.getItem('mangashelf_theme')==='dark')document.body.classList.add('dark-mode');if(s==='noel'||(!s&&new Date().getMonth()===11))document.body.classList.add('noel')}catch(e){}</script>
+
+  <header class="games-bar">
+    <div class="games-bar-in">
+      <a class="btn-secondary games-home" href="index.html">← Accueil</a>
+      <button id="theme-toggle" class="btn-secondary" type="button" aria-label="Changer de thème">🌙 Thème</button>
+    </div>
+  </header>
+
+  <main class="games-main">
+
+    <!-- Choix du jeu -->
+    <section id="view-hub">
+      <div class="games-hero">
+        <span class="games-kanji" aria-hidden="true">遊び</span>
+        <h1 class="games-title">Jeux</h1>
+        <p class="games-lead">Choisis un jeu. Presque tous piochent dans ta bibliothèque.</p>
+      </div>
+
+      <div class="games-grid">
+        <button type="button" class="game-tile" data-game="pendu">
+          <span class="tile-art" aria-hidden="true">
+            <span class="tile-orb o1"></span><span class="tile-orb o2"></span>
+            <span class="tile-glyph wide">A _ _ A</span>
+          </span>
+          <span class="tile-body">
+            <span class="game-tile-name">Pendu</span>
+            <span class="game-tile-desc">Retrouve le titre d'une de tes œuvres, lettre par lettre.</span>
+            <span class="tile-foot">
+              <span class="game-tile-stat" id="stat-pendu"></span>
+              <span class="tile-go">Jouer →</span>
+            </span>
+          </span>
+        </button>
+
+        <button type="button" class="game-tile" data-game="quiz">
+          <span class="tile-art" aria-hidden="true">
+            <span class="tile-orb o1"></span><span class="tile-orb o2"></span>
+            <span class="tile-glyph">?</span>
+          </span>
+          <span class="tile-body">
+            <span class="game-tile-name">Quiz</span>
+            <span class="game-tile-desc">5 questions sur tes auteurs, tes formats et tes collections.</span>
+            <span class="tile-foot">
+              <span class="game-tile-stat" id="stat-quiz"></span>
+              <span class="tile-go">Jouer →</span>
+            </span>
+          </span>
+        </button>
+
+        <button type="button" class="game-tile" data-game="pom">
+          <span class="tile-art" aria-hidden="true">
+            <span class="tile-orb o1"></span><span class="tile-orb o2"></span>
+            <span class="tile-glyph">+ / −</span>
+          </span>
+          <span class="tile-body">
+            <span class="game-tile-name">Plus ou moins</span>
+            <span class="game-tile-desc">Quelle série compte le plus de tomes ou d'épisodes ? Enchaîne les bonnes réponses.</span>
+            <span class="tile-foot">
+              <span class="game-tile-stat" id="stat-pom"></span>
+              <span class="tile-go">Jouer →</span>
+            </span>
+          </span>
+        </button>
+
+        <button type="button" class="game-tile" data-game="ninja">
+          <span class="tile-art" aria-hidden="true">
+            <span class="tile-orb o1"></span><span class="tile-orb o2"></span>
+            <span class="tile-glyph kanji">忍</span>
+          </span>
+          <span class="tile-body">
+            <span class="game-tile-name">Kage Run</span>
+            <span class="game-tile-desc">Un ninja qui court : saute les pointes, baisse-toi sous les shurikens, affronte le boss.</span>
+            <span class="tile-foot">
+              <span class="game-tile-stat" id="stat-ninja"></span>
+              <span class="tile-go">Jouer →</span>
+            </span>
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Pendu -->
+    <section id="view-pendu" class="game-view" hidden>
+      <button type="button" class="btn-secondary game-back" data-back>← Tous les jeux</button>
+
+      <section class="game-section" id="hangman">
+        <div class="game-header">
+          <div>
+            <h2>Pendu : trouve le titre</h2>
+            <p class="game-subtitle">Une œuvre de ta bibliothèque a été tirée au sort.</p>
+          </div>
+          <div class="game-score">
+            <div class="game-score-item"><span>Victoires</span><span id="hm-wins">0</span></div>
+            <div class="game-score-item"><span>Série</span><span id="hm-streak">0</span></div>
+            <div class="game-score-item"><span>Record</span><span id="hm-best">0</span></div>
+          </div>
+        </div>
+
+        <div class="game-body">
+          <div class="hangman-visual">
+            <svg class="hangman-svg" viewBox="0 0 160 190" aria-hidden="true">
+              <defs>
+                <linearGradient id="hm-grad" gradientUnits="userSpaceOnUse" x1="60" y1="30" x2="150" y2="150">
+                  <stop offset="0" style="stop-color: var(--t1)"/>
+                  <stop offset="1" style="stop-color: var(--t3)"/>
+                </linearGradient>
+              </defs>
+              <path class="hm-gallows" d="M20 180 H110 M45 180 V15 H105 V35"/>
+              <circle class="hm-part" cx="105" cy="50" r="15"/>
+              <path class="hm-part" d="M105 65 V115"/>
+              <path class="hm-part" d="M105 78 L85 100"/>
+              <path class="hm-part" d="M105 78 L125 100"/>
+              <path class="hm-part" d="M105 115 L88 148"/>
+              <path class="hm-part" d="M105 115 L122 148"/>
+              <path class="hm-part hm-face" d="M98 45 l5 5 m0 -5 l-5 5 M107 45 l5 5 m0 -5 l-5 5"/>
+            </svg>
+            <div class="hm-lives">
+              <div class="lives-header"><span>Vies</span><span id="hm-lives-text">7 / 7</span></div>
+              <div class="hm-hearts" id="hm-hearts" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <div class="hangman-play">
+            <div class="hm-meta" id="hm-meta"></div>
+            <div class="hm-word" id="hm-word" aria-live="polite"></div>
+            <div class="hm-keyboard" id="hm-keyboard"></div>
+            <p class="hm-message" id="hm-message" role="status"></p>
+            <div class="hm-actions">
+              <button type="button" id="hm-hint-btn" class="btn-secondary">Indice (coûte 1 vie)</button>
+              <button type="button" id="hm-new-btn" class="btn-primary">Nouvelle partie</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- Quiz -->
+    <section id="view-quiz" class="game-view" hidden>
+      <button type="button" class="btn-secondary game-back" data-back>← Tous les jeux</button>
+
+      <section class="game-section" id="quiz">
+        <div class="game-header">
+          <div>
+            <h2>Quiz : connais-tu ta bibliothèque ?</h2>
+            <p class="game-subtitle">5 questions. Si ta collection est petite, quelques classiques complètent.</p>
+          </div>
+          <div class="game-score">
+            <div class="game-score-item"><span>Question</span><span id="quiz-num">1 / 5</span></div>
+            <div class="game-score-item"><span>Score</span><span id="quiz-score">0</span></div>
+            <div class="game-score-item"><span>Record</span><span id="quiz-best">0</span></div>
+          </div>
+        </div>
+        <div id="quiz-body"></div>
+      </section>
+    </section>
+
+    <!-- Plus ou moins -->
+    <section id="view-pom" class="game-view" hidden>
+      <button type="button" class="btn-secondary game-back" data-back>← Tous les jeux</button>
+
+      <section class="game-section" id="pom">
+        <div class="game-header">
+          <div>
+            <h2>Plus ou moins</h2>
+            <p class="game-subtitle" id="pom-question">Choisis l'œuvre qui en compte le plus.</p>
+          </div>
+          <div class="game-score">
+            <div class="game-score-item"><span>Série</span><span id="pom-streak">0</span></div>
+            <div class="game-score-item"><span>Record</span><span id="pom-best">0</span></div>
+          </div>
+        </div>
+
+        <div class="pom-arena" id="pom-arena"></div>
+
+        <p class="pom-empty" id="pom-empty" hidden>
+          Il te faut au moins deux œuvres de la même famille (tomes ou épisodes) avec des totaux différents.
+          <a href="bibliotheque.html">Ouvrir ma bibliothèque</a>
+        </p>
+
+        <p class="game-message" id="pom-message" role="status"></p>
+        <div class="game-actions">
+          <button type="button" id="pom-restart" class="btn-primary" hidden>Rejouer</button>
+        </div>
+      </section>
+    </section>
+
+    <!-- Kage Run -->
+    <section id="view-ninja" class="game-view" hidden>
+      <button type="button" class="btn-secondary game-back" data-back>← Tous les jeux</button>
+
+      <section class="game-section" id="ninja">
+        <div class="game-header">
+          <div>
+            <h2>Kage Run : cours, saute, esquive</h2>
+            <p class="game-subtitle">La vitesse monte, les pièges aussi. Un nouveau niveau tous les 450 points.</p>
+          </div>
+          <div class="game-score">
+            <div class="game-score-item"><span>Score</span><span id="nj-score">0</span></div>
+            <div class="game-score-item"><span>Record</span><span id="nj-hi">0</span></div>
+            <div class="game-score-item"><span>Niveau</span><span id="nj-level">1</span></div>
+          </div>
+        </div>
+
+        <div class="nj-stage" id="nj-stage" tabindex="0">
+          <canvas id="nj-canvas" width="800" height="300" aria-label="Zone de jeu de Kage Run"></canvas>
+          <div class="nj-msg" id="nj-msg"><b class="nj-big">GO&nbsp;!</b><p>Espace ou toucher pour commencer</p></div>
+        </div>
+
+        <div class="nj-bar">
+          <div class="nj-chip">Zone <b id="nj-zone">Montagnes</b></div>
+          <div class="nj-chip nj-speed">Vitesse <i class="nj-gauge"><u id="nj-speed"></u></i></div>
+          <div class="nj-tools">
+            <button type="button" class="btn-secondary" id="nj-pause" aria-label="Pause" title="Pause (P)"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg></button>
+            <button type="button" class="btn-secondary" id="nj-cfg-btn" aria-label="Paramètres" title="Paramètres">⚙</button>
+            <button type="button" class="btn-secondary" id="nj-help-btn" aria-label="Comment jouer" title="Comment jouer">?</button>
+          </div>
+        </div>
+
+        <div class="nj-touch">
+          <button type="button" class="btn-secondary" id="nj-duck" aria-label="Se baisser">↓ Baisser</button>
+          <button type="button" class="btn-primary" id="nj-jump" aria-label="Sauter">Sauter</button>
+        </div>
+        <p class="nj-hint">Espace ou ↑ : sauter · ↓ : se baisser · P : pause</p>
+      </section>
+    </section>
+
+  </main>
+
+
+  <!-- Kage Run : aide et réglages -->
+  <div class="nj-modal" id="nj-help" hidden>
+    <div class="nj-card" role="dialog" aria-modal="true" aria-labelledby="nj-help-title">
+      <h2 id="nj-help-title">Comment jouer</h2>
+      <p>Cours le plus loin possible. Saute avec Espace, ↑ ou un toucher ; baisse-toi avec ↓.</p>
+      <ul>
+        <li><b>Pointes</b> : saute par-dessus.</li>
+        <li><b>Shurikens</b> : baisse-toi sous les bas, ignore les hauts.</li>
+        <li><b>Samouraï</b> : saute haut. <b>Oiseau-démon</b> : baisse-toi ou saute.</li>
+        <li><b>Orbe</b> : re-saute en l'air. <b>Pad</b> : rebond géant.</li>
+        <li><b>Portail</b> : la gravité s'inverse.</li>
+        <li><b>Boss</b> : esquive ses boules de feu jusqu'à la fin de sa barre.</li>
+      </ul>
+      <button type="button" class="btn-primary" id="nj-help-close">Compris</button>
+    </div>
+  </div>
+
+  <div class="nj-modal" id="nj-cfg" hidden>
+    <div class="nj-card" role="dialog" aria-modal="true" aria-labelledby="nj-cfg-title">
+      <h2 id="nj-cfg-title">Paramètres</h2>
+      <div class="nj-pre">
+        <button type="button" class="btn-secondary" data-p="Facile">Facile</button>
+        <button type="button" class="btn-secondary" data-p="Normal">Normal</button>
+        <button type="button" class="btn-secondary" data-p="Difficile">Difficile</button>
+        <button type="button" class="btn-secondary" data-p="Extrême">Extrême</button>
+      </div>
+      <label class="nj-field">Vitesse de départ <output id="nj-o-v0"></output><input type="range" id="nj-s-v0" min="4" max="10" step=".5"></label>
+      <label class="nj-field">Vitesse maximale <output id="nj-o-vmax"></output><input type="range" id="nj-s-vmax" min="8" max="24" step="1"></label>
+      <label class="nj-field">Densité d'obstacles <output id="nj-o-dens"></output><input type="range" id="nj-s-dens" min=".5" max="2" step=".1"></label>
+      <label class="nj-field">Gravité <output id="nj-o-grav"></output><input type="range" id="nj-s-grav" min=".7" max="1.3" step=".05"></label>
+      <label class="nj-check"><input type="checkbox" id="nj-c-boss"> Boss</label>
+      <label class="nj-check"><input type="checkbox" id="nj-c-gd"> Portails, orbes et pads</label>
+      <label class="nj-check"><input type="checkbox" id="nj-c-god"> Mode entraînement (invincible)</label>
+      <button type="button" class="btn-primary" id="nj-cfg-close">Fermer</button>
+    </div>
+  </div>
+
+  <script src="fond.js"></script>
+  <script src="jeux.js"></script>
+  <script src="pendu.js"></script>
+  <script src="ninja.js"></script>
+</body>
+</html>

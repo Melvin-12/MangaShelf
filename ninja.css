@@ -1,0 +1,211 @@
+/* ===== Kage Run — habillage aux couleurs du site ===== */
+/* Réutilise l'habillage commun de jeux.css (.game-section, .game-score…) */
+
+[data-game="ninja"], #ninja { --a1: #e8590c; --a2: #e0399f; }
+
+/* ---- Zone de jeu ---- */
+.nj-stage {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  background-color: #fff;
+  box-shadow: var(--shadow);
+  outline: none;
+}
+
+.nj-stage:focus-visible { outline: 2px solid color-mix(in srgb, var(--primary) 40%, transparent); outline-offset: 3px; }
+
+.nj-stage canvas { display: block; width: 100%; height: auto; touch-action: none; }
+
+/* écran « GO ! » / « KO ! » / « PAUSE » */
+.nj-msg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 1rem;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(160deg, rgba(22, 26, 46, 0.45), rgba(75, 63, 224, 0.4));
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  pointer-events: none;
+}
+
+.nj-msg.hide { display: none; }
+
+.nj-big {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 13vw, 6rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  transform: rotate(-3deg);
+  text-shadow: 0 6px 26px rgba(224, 57, 159, 0.7);
+}
+
+.nj-msg p {
+  margin: 0;
+  padding: 0.32rem 0.95rem;
+  border-radius: 999px;
+  font-size: clamp(0.9rem, 2.6vw, 1.1rem);
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.nj-msg p.nj-rec {
+  font-weight: 800;
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--a1), var(--a2));
+}
+
+/* ---- Barre sous le jeu ---- */
+.nj-bar { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; margin-top: 1rem; }
+
+.nj-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background-color: var(--bg-soft);
+  border: 1px solid var(--border-color);
+}
+
+.nj-chip b { font-family: var(--font-display); font-weight: 800; color: var(--text-main); }
+
+.nj-speed { flex: 1; min-width: 180px; }
+
+.nj-gauge {
+  display: block;
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: var(--border-color);
+}
+
+.nj-gauge u {
+  display: block;
+  width: 0;
+  height: 100%;
+  text-decoration: none;
+  background: linear-gradient(90deg, var(--a1), var(--a2));
+  transition: width 0.2s;
+}
+
+.nj-tools { margin-left: auto; display: flex; gap: 0.4rem; }
+
+.nj-tools button {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+}
+
+.nj-hint { margin-top: 0.9rem; font-size: 0.88rem; color: var(--text-muted); }
+
+/* boutons tactiles : seulement sur écran tactile */
+.nj-touch { display: none; gap: 0.8rem; margin-top: 1rem; }
+
+.nj-touch button {
+  flex: 1;
+  height: 70px;
+  font-size: 1.1rem;
+  font-weight: 800;
+  border-radius: 20px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.nj-touch button:active { transform: scale(0.97); }
+
+@media (pointer: coarse) {
+  .nj-touch { display: flex; }
+  .nj-hint { display: none; }
+}
+
+/* ---- Fenêtres d'aide et de réglages ---- */
+.nj-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background-color: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.nj-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: min(100%, 480px);
+  max-height: 100%;
+  overflow: auto;
+  padding: 1.6rem 1.5rem 1.4rem;
+  color: var(--text-main);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+}
+
+.nj-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 5px;
+  background: linear-gradient(90deg, var(--a1), var(--a2));
+}
+
+.nj-card h2 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.nj-card p { line-height: 1.55; color: var(--text-muted); }
+.nj-card ul { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; line-height: 1.5; }
+.nj-card b { color: var(--text-main); }
+
+.nj-pre { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+.nj-field {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.3rem 0.8rem;
+  font-weight: 600;
+}
+
+.nj-field output { font-weight: 800; color: var(--primary); }
+.nj-field input[type="range"] { width: 100%; accent-color: var(--primary); }
+
+.nj-check { display: flex; align-items: center; gap: 0.65rem; font-weight: 600; cursor: pointer; }
+.nj-check input { width: 18px; height: 18px; accent-color: var(--primary); }
+
+.nj-card button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nj-gauge u { transition: none; }
+  .nj-touch button:active { transform: none; }
+}
