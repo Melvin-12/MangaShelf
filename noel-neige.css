@@ -1,0 +1,57 @@
+/* ============================================================
+   Noël : de la neige sur les boutons (idée « bouton enneigé »)
+   S'active uniquement quand le site est en mode Noël (body.noel).
+   À ajouter APRÈS les autres feuilles de style :
+     <link rel="stylesheet" href="noel-neige.css">
+   ============================================================ */
+
+body.noel {
+  /* Fond des gros boutons : même dégradé que style.css.
+     Si tes boutons de Noël ont une autre couleur, change SEULEMENT cette ligne. */
+  --noel-btn-grad: linear-gradient(135deg, var(--primary), #8a4ae8);
+
+  --snow-cap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 0 120 30'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='.55' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23e6effc'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='%23b6c9e8' transform='translate(0 2)'%3E%3Cpath d='M0 0H120V11C114 11 113 17 106 17C99 17 99 11 92 11C86 11 85 19 78 19C71 19 71 12 64 12C58 12 57 16 51 16C45 16 45 10 38 10C31 10 30 18 23 18C16 18 16 12 10 12C5 12 4 11 0 11Z'/%3E%3Crect x='80' y='15' width='5' height='11' rx='2.5'/%3E%3Crect x='26' y='14' width='4' height='10' rx='2'/%3E%3Crect x='57' y='13' width='3.6' height='8' rx='1.8'/%3E%3Crect x='104' y='14' width='3.4' height='7' rx='1.7'/%3E%3C/g%3E%3Cg fill='url(%23g)' transform='translate(0 0)'%3E%3Cpath d='M0 0H120V11C114 11 113 17 106 17C99 17 99 11 92 11C86 11 85 19 78 19C71 19 71 12 64 12C58 12 57 16 51 16C45 16 45 10 38 10C31 10 30 18 23 18C16 18 16 12 10 12C5 12 4 11 0 11Z'/%3E%3Crect x='80' y='15' width='5' height='11' rx='2.5'/%3E%3Crect x='26' y='14' width='4' height='10' rx='2'/%3E%3Crect x='57' y='13' width='3.6' height='8' rx='1.8'/%3E%3Crect x='104' y='14' width='3.4' height='7' rx='1.7'/%3E%3C/g%3E%3C/svg%3E");
+  --snow-drip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 0 40 42'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='.55' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23e6effc'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='%23b6c9e8' transform='translate(0 2)'%3E%3Crect x='0' y='0' width='34' height='14' rx='7'/%3E%3Crect x='6' y='8' width='8' height='28' rx='4'/%3E%3C/g%3E%3Cg fill='url(%23g)' transform='translate(0 0)'%3E%3Crect x='0' y='0' width='34' height='14' rx='7'/%3E%3Crect x='6' y='8' width='8' height='28' rx='4'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Les tailles sont en « em » : la neige s'adapte à la taille de chaque bouton.
+   Grands boutons de l'accueil : neige épaisse + longue goutte à gauche. */
+body.noel .cta:not(.cta-alt) {
+  background-image: var(--snow-drip), var(--snow-cap), var(--noel-btn-grad);
+  background-repeat: no-repeat, repeat-x, no-repeat;
+  background-position: 0.5em 0, 0 0, 0 0;
+  background-size: 2.1em 2.2em, 6em 1.5em, auto;
+}
+body.noel .cta-alt {
+  background-image: var(--snow-drip), var(--snow-cap);
+  background-repeat: no-repeat, repeat-x;
+  background-position: 0.5em 0, 0 0;
+  background-size: 1.9em 2em, 5.4em 1.35em;
+}
+
+/* Boutons courants (Ajouter, Rejouer, Thème, Retour…) : neige plus fine,
+   pour ne jamais recouvrir le texte. Les couleurs de fond ne changent pas. */
+body.noel .btn-primary {
+  background-image: var(--snow-drip), var(--snow-cap), var(--noel-btn-grad);
+  background-repeat: no-repeat, repeat-x, no-repeat;
+  background-position: 0.45em 0, 0 0, 0 0;
+  background-size: 1.5em 1.6em, 5em 0.95em, auto;
+}
+body.noel .btn-secondary {
+  background-image: var(--snow-drip), var(--snow-cap);
+  background-repeat: no-repeat, repeat-x;
+  background-position: 0.45em 0, 0 0;
+  background-size: 1.4em 1.5em, 4.6em 0.9em;
+}
+
+/* Un peu d'air au-dessus du texte pour que la neige ne le touche pas */
+body.noel .btn-primary,
+body.noel .btn-secondary {
+  padding-top: calc(0.5rem + 0.2em);
+}
+
+/* Petits boutons carrés (icônes) : neige réduite pour ne pas cacher l'icône */
+body.noel .nj-tools .btn-secondary {
+  padding-top: 0;
+  background-size: 1.1em 1.15em, 3.4em 0.7em;
+}
